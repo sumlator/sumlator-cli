@@ -1,6 +1,6 @@
 # Sumlator CLI (`sumlator`)
 
-**Live CLI Command Reference:** https://tqpqpqp.github.io/sumlator-cli/
+> Live docs & setup portal: https://tqpqpqp.github.io/sumlator-cli/
 
 Zero-dependency Node.js CLI (Node 18+) for querying [Sumlator](https://sumlator.com) domain rankings, running bulk lookups, and enforcing HTTP security header / SSL / SPF / DMARC policies in CI/CD pipelines.
 
