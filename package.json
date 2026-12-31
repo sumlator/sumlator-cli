@@ -1,7 +1,7 @@
 {
   "name": "sumlator",
-  "version": "1.2.0",
-  "description": "Zero-dependency CLI for Sumlator raw web stack search (2.5M+ ZSTD, 126.1M archive), 17.6M domain rankings, reverse stack lookup, ZSTD evidence, bulk checks, and CI/CD security auditing.",
+  "version": "1.2.2",
+  "description": "Zero-dependency CLI for Sumlator raw web stack search (7.0M+ crawled sites, 126.1M archive), 19.39M+ domain rankings, reverse stack lookup, ZSTD evidence, bulk checks, and CI/CD security auditing.",
   "type": "module",
   "license": "MIT",
   "bin": {
@@ -9,7 +9,8 @@
   },
   "files": [
     "bin/sumlator.mjs",
-    "README.md"
+    "README.md",
+    "Dockerfile"
   ],
   "engines": {
     "node": ">=18.0.0"
