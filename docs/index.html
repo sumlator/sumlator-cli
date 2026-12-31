@@ -11,7 +11,7 @@
   <meta property="og:description" content="Run npx -y github:tqpqpqp/sumlator-cli with zero runtime dependencies for raw HTML/Header search, reverse stack lookup, bulk checks, and CI/CD security audits.">
   <meta property="og:url" content="https://tqpqpqp.github.io/sumlator-cli/">
   <meta name="twitter:card" content="summary">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "WebPage", "name": "Sumlator CLI — Zero-Dependency Node.js Web Stack Search & Security Audit CLI", "url": "https://tqpqpqp.github.io/sumlator-cli/", "description": "Zero-dependency Node.js 18+ CLI for Sumlator raw HTML/Header search (6.6M+ sites), 19.39M+ domain rankings, reverse stack lookup, ZSTD evidence & CI/CD security audits."}, {"@type": "SoftwareApplication", "name": "Sumlator CLI (sumlator)", "applicationCategory": "DeveloperApplication", "operatingSystem": "Cross-platform", "softwareVersion": "1.2.1", "license": "https://opensource.org/licenses/MIT", "url": "https://github.com/tqpqpqp/sumlator-cli", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@type": "Organization", "name": "Sumlator", "url": "https://sumlator.com"}}]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "WebPage", "name": "Sumlator CLI — Zero-Dependency Node.js Web Stack Search & Security Audit CLI", "url": "https://tqpqpqp.github.io/sumlator-cli/", "description": "Zero-dependency Node.js 18+ CLI for Sumlator raw HTML/Header search (6.6M+ sites), 19.39M+ domain rankings, reverse stack lookup, ZSTD evidence & CI/CD security audits."}, {"@type": "SoftwareApplication", "name": "Sumlator CLI (sumlator)", "applicationCategory": "DeveloperApplication", "operatingSystem": "Cross-platform", "softwareVersion": "1.2.2", "license": "https://opensource.org/licenses/MIT", "url": "https://github.com/tqpqpqp/sumlator-cli", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@type": "Organization", "name": "Sumlator", "url": "https://sumlator.com"}}]}</script>
   <style>
     :root {
       --bg: #09090b;
@@ -79,7 +79,7 @@
 <body>
   <div class="wrap">
     <header>
-      <a class="brand" href="https://sumlator.com">Sumlator CLI <span class="badge">v1.2.1 · MIT · Zero Deps</span></a>
+      <a class="brand" href="https://sumlator.com">Sumlator CLI <span class="badge">v1.2.2 · MIT · Zero Deps</span></a>
       <nav aria-label="Primary links">
         <a href="https://sumlator.com/developers">API &amp; CLI Docs</a>
         <a href="https://sumlator.com/explorer">Raw Search</a>
@@ -94,7 +94,8 @@
       <p class="lead">Run directly from your terminal with Node.js 18+ built-in <code>fetch</code> and zero npm dependencies. Query raw HTML/scripts and HTTP headers across 6.6M+ crawled websites, look up 19.39M+ domain rankings, inspect ZSTD crawl evidence, and enforce HTTP security / TLS / SPF / DMARC gates in CI/CD.</p>
       <div class="cta-row">
         <button type="button" class="btn btn-primary copy-btn" data-copy="npx -y github:tqpqpqp/sumlator-cli search &#x27;html:&quot;js.stripe.com&quot;&#x27;">Copy Quickstart Command</button>
-        <a class="btn" href="https://github.com/tqpqpqp/sumlator-cli/releases/tag/v1.2.1">Release v1.2.1</a>
+        <a class="btn" href="https://github.com/tqpqpqp/sumlator-cli/releases/tag/v1.2.2">Release v1.2.2</a>
+        <a class="btn" href="https://github.com/tqpqpqp/sumlator-cli/pkgs/container/sumlator-cli">Docker (GHCR)</a>
         <a class="btn" href="https://tqpqpqp.github.io/sumlator-mcp/">20-Tool MCP Docs</a>
         <a class="btn" href="https://tqpqpqp.github.io/sumlator-open-datasets/">CC BY 4.0 Datasets</a>
       </div>
@@ -151,6 +152,14 @@ cat domains.txt | npx -y github:tqpqpqp/sumlator-cli bulk - --json">Copy</button
   <p class="card-desc">Read domains from a text file or stdin (`-`), batch up to 500 domains per request, and render a ranked ASCII table or JSON.</p>
   <pre><code>npx -y github:tqpqpqp/sumlator-cli bulk domains.txt
 cat domains.txt | npx -y github:tqpqpqp/sumlator-cli bulk - --json</code></pre>
+</article><article class="card">
+  <div class="card-head"><span>7. Run via Docker / GHCR (Zero Node Install)</span><button type="button" class="copy-btn" data-copy="docker run --rm ghcr.io/tqpqpqp/sumlator-cli:latest google.com
+docker run --rm ghcr.io/tqpqpqp/sumlator-cli:latest search &#x27;html:&quot;js.stripe.com&quot;&#x27;
+docker run --rm ghcr.io/tqpqpqp/sumlator-cli:latest audit example.com --min-grade B --require-dmarc">Copy</button></div>
+  <p class="card-desc">Run the official zero-dependency Alpine container directly from GitHub Container Registry (<code>ghcr.io/tqpqpqp/sumlator-cli:latest</code>) in CI/CD or local shells without installing Node.js.</p>
+  <pre><code>docker run --rm ghcr.io/tqpqpqp/sumlator-cli:latest google.com
+docker run --rm ghcr.io/tqpqpqp/sumlator-cli:latest search &#x27;html:&quot;js.stripe.com&quot;&#x27;
+docker run --rm ghcr.io/tqpqpqp/sumlator-cli:latest audit example.com --min-grade B --require-dmarc</code></pre>
 </article>
       </div>
     </section>
