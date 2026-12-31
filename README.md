@@ -3,9 +3,10 @@
 [![npm version](https://img.shields.io/npm/v/sumlator-cli?style=flat&color=09090b)](https://www.npmjs.com/package/sumlator-cli)
 [![GHCR Container](https://img.shields.io/badge/GHCR-ghcr.io%2Ftqpqpqp%2Fsumlator--cli_v2.0.0-09090b?style=flat)](https://github.com/tqpqpqp/sumlator-cli/pkgs/container/sumlator-cli)
 [![Homebrew Tap](https://img.shields.io/badge/Homebrew-brew_install_tqpqpqp%2Ftap%2Fsumlator-09090b?style=flat)](https://github.com/tqpqpqp/homebrew-tap)
+[![Scoop Bucket](https://img.shields.io/badge/Scoop-scoop_install_sumlator-09090b?style=flat)](https://github.com/tqpqpqp/scoop-bucket)
 
 > Live docs & interactive recipes: https://tqpqpqp.github.io/sumlator-cli/
-> Install via **npm** (`npx -y sumlator-cli`), **Homebrew** (`brew install tqpqpqp/tap/sumlator`), or **Docker/GHCR** (`docker run --rm ghcr.io/tqpqpqp/sumlator-cli:latest`).
+> Install via **npm** (`npx -y sumlator-cli`), **Homebrew** (`brew install tqpqpqp/tap/sumlator`), **Windows Scoop** (`scoop bucket add sumlator https://github.com/tqpqpqp/scoop-bucket && scoop install sumlator`), or **Docker/GHCR** (`docker run --rm ghcr.io/tqpqpqp/sumlator-cli:latest`).
 
 > Live docs & setup portal: https://tqpqpqp.github.io/sumlator-cli/
 
