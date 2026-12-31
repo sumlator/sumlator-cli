@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import process from 'node:process';
 
-const VERSION = '1.2.0';
+const VERSION = '2.0.0';
 const DEFAULT_API_URL = 'https://sumlator.com';
 const DEFAULT_TIMEOUT_MS = 20_000;
-const MAX_BULK_BATCH = 500;
+const MAX_BULK_BATCH = 1000;
+const CVE_ID_RE = /^CVE-\d{4}-\d{4,}$/i;
+const CSV_FORMULA_PREFIX_RE = /^[\s\x00-\x1f]*[=+\-@\t\r]/;
 
 const GRADE_ORDER = ['F', 'D', 'C', 'B', 'A', 'A+'];
 const GRADE_SCORE = {
@@ -33,15 +35,19 @@ const HOSTNAME_RE =
 
 function printHelp() {
   const text = `
-Sumlator CLI v${VERSION} — Domain Intelligence & Security Audit (0 dependencies)
+Sumlator CLI v${VERSION} — Domain Intelligence, Backlinks, CVE & Security Audit (0 dependencies)
 
 USAGE
   sumlator <domain> [options]
   sumlator search "<query>" [options]
   sumlator reverse <domain|snippet> [options]
+  sumlator backlinks <domain> [options]
+  sumlator cve [<CVE-ID>|<domain>] [options]
+  sumlator ownership <domain|identifier> [options]
+  sumlator migrations [options]
   sumlator evidence <domain> [options]
   sumlator audit <domain> [options]
-  sumlator bulk <file.txt> [options]
+  sumlator bulk <file|-|domains...> [options]
 
 COMMANDS
   <domain>              Fetch ranking profile (Global Rank, CrUX, Open PageRank,
@@ -51,24 +57,45 @@ COMMANDS
                         ip:, issuer:, spf:, has:bimi, has:ipv6, lang:, country:, tld:).
   reverse <input>       Reverse-lookup shared <script src>, HTTP headers,
                         /paths, or extract rare fingerprints from a domain.
+  backlinks <domain>    Look up Common Crawl 126.1M inbound or outbound links
+                        ordered by PageRank (--direction inbound|outbound, --tld, --q).
+  cve [id|domain]       Look up a CVE ID (/api/v1/cve/:id), inspect passive CVE
+                        advisories for a domain, or list web CVEs (--tech, --kev, --severity).
+  ownership <input>     Reverse brand ownership via shared AdSense, GTM, GA,
+                        Meta Pixel, ads.txt, or favicon hash (/api/v1/tools/ownership).
+  migrations            Technology switching flows & net gainers/losers
+                        (--from, --to, --tech, --category, --direction, --window).
   evidence <domain>     Inspect raw ZSTD HTTP headers, tech detection proof,
                         script tags, and data provenance for a crawled domain.
   audit <domain>        Run live security inspection (HTTP Headers, SSL/TLS,
                         SPF, DMARC) and exit 0 on pass or 1 on fail for CI/CD.
-  bulk <file.txt>       Bulk lookup domains from a file (or "-" for stdin),
-                        automatically chunked in batches of ${MAX_BULK_BATCH}.
+  bulk <source...>      Bulk lookup up to ${MAX_BULK_BATCH} domains per batch from a file,
+                        stdin ("-"), or inline domain arguments.
 
 OPTIONS
   --api <url>           API base URL (default: $SUMLATOR_API_URL or ${DEFAULT_API_URL})
   --api-key <key>       Optional API key sent via X-API-Key header
                         (default: $SUMLATOR_API_KEY)
-  --limit <n>           Max results for reverse lookup (1..50, default: 20)
+  --limit <n>           Max results (1..50, default: 20)
+  --offset <n>          Pagination offset for backlinks (default: 0)
+  --direction <val>     backlinks: inbound|outbound; migrations: gainers|losers|flows
+  --tld <tld>           Filter backlinks by TLD (e.g. org, gov)
+  --q <str>             Substring filter (backlinks, cve)
+  --tech <slug>         Technology slug filter (cve, migrations)
+  --from <slug>         Source technology filter for migrations flows
+  --to <slug>           Target technology filter for migrations flows
+  --category <cat>      Category filter for migrations (cms, cdn, ecommerce, ...)
+  --window <win>        Time window for migrations: 30d, 90d, all (default: all)
+  --kev                 Filter CVE list to CISA KEV only
+  --severity <sev>      Filter CVE list by severity: critical, high, medium, low
   --no-live             Disable live fetch fallback in reverse domain lookup
   --min-grade <grade>   Minimum security grade for audit: A+, A, B, C, D, F
                         (default: B)
   --require-dmarc       Fail audit if DMARC record is missing
   --require-spf         Fail audit if SPF record is missing
-  --json                Output raw JSON instead of ASCII tables
+  --json                Output raw JSON
+  --csv                 Output formula-safe RFC 4180 CSV
+  --table               Output ASCII table (default)
   --timeout <ms>        HTTP request timeout in ms (default: ${DEFAULT_TIMEOUT_MS})
   -h, --help            Show this help message
   -v, --version         Show CLI version
@@ -80,12 +107,14 @@ ENVIRONMENT
 EXAMPLES
   sumlator google.com
   sumlator search 'html:"js.stripe.com" tech:cloudflare'
-  sumlator reverse stripe.com
-  sumlator reverse 'js.stripe.com' --limit 15
-  sumlator reverse 'x-vercel-id' --json
-  sumlator evidence cloudflare.com
+  sumlator backlinks stripe.com --direction inbound --tld org --csv
+  sumlator cve CVE-2024-3094
+  sumlator cve example.com --json
+  sumlator ownership stripe.com --limit 20
+  sumlator migrations --from wordpress --to shopify
+  sumlator bulk domains.txt --csv
+  sumlator bulk stripe.com github.com --json
   sumlator audit example.com --min-grade B --require-dmarc
-  sumlator bulk domains.txt --api https://sumlator.com
 `.trim();
   console.log(text);
 }
@@ -318,18 +347,51 @@ async function apiRequest(apiUrl, path, { method = 'GET', body, apiKey, timeoutM
   }
 }
 
+function csvCell(val) {
+  let str = val === null || val === undefined ? '' : String(val);
+  str = str.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  if (str && CSV_FORMULA_PREFIX_RE.test(str)) {
+    str = `'${str}`;
+  }
+  if (/[",\n]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+function renderCsv(headers, rows) {
+  const lines = [headers.map(csvCell).join(',')];
+  for (const row of rows) {
+    lines.push(row.map(csvCell).join(','));
+  }
+  return lines.join('\n');
+}
+
 function parseArgs(argv) {
   const positional = [];
   const opts = {
     api: process.env.SUMLATOR_API_URL || DEFAULT_API_URL,
     apiKey: process.env.SUMLATOR_API_KEY || '',
     json: false,
+    csv: false,
+    table: false,
     help: false,
     version: false,
     minGrade: 'B',
     requireDmarc: false,
     requireSpf: false,
     limit: 20,
+    offset: 0,
+    direction: '',
+    tld: '',
+    q: '',
+    tech: '',
+    from: '',
+    to: '',
+    category: '',
+    window: '',
+    kev: false,
+    severity: '',
     noLive: false,
     timeoutMs: DEFAULT_TIMEOUT_MS,
   };
@@ -342,6 +404,12 @@ function parseArgs(argv) {
       opts.version = true;
     } else if (arg === '--json') {
       opts.json = true;
+    } else if (arg === '--csv') {
+      opts.csv = true;
+    } else if (arg === '--table') {
+      opts.table = true;
+    } else if (arg === '--kev') {
+      opts.kev = true;
     } else if (arg === '--no-live') {
       opts.noLive = true;
     } else if (arg === '--require-dmarc') {
@@ -363,6 +431,53 @@ function parseArgs(argv) {
         throw new Error('Invalid --limit value (expected 1..50)');
       }
       opts.limit = parsed;
+    } else if (arg === '--offset' || arg.startsWith('--offset=')) {
+      const val = arg.includes('=') ? arg.slice(arg.indexOf('=') + 1) : argv[++i];
+      const parsed = Number.parseInt(val, 10);
+      if (!Number.isFinite(parsed) || parsed < 0 || parsed > 100_000) {
+        throw new Error('Invalid --offset value (expected 0..100000)');
+      }
+      opts.offset = parsed;
+    } else if (arg === '--direction' || arg.startsWith('--direction=')) {
+      const val = arg.includes('=') ? arg.slice(arg.indexOf('=') + 1) : argv[++i];
+      if (!val) throw new Error('Missing value for --direction');
+      opts.direction = val.trim().toLowerCase();
+    } else if (arg === '--tld' || arg.startsWith('--tld=')) {
+      const val = arg.includes('=') ? arg.slice(arg.indexOf('=') + 1) : argv[++i];
+      if (!val) throw new Error('Missing value for --tld');
+      opts.tld = val.trim().toLowerCase().replace(/^\.+/, '');
+    } else if (arg === '--q' || arg.startsWith('--q=')) {
+      const val = arg.includes('=') ? arg.slice(arg.indexOf('=') + 1) : argv[++i];
+      if (!val) throw new Error('Missing value for --q');
+      opts.q = val.trim();
+    } else if (arg === '--tech' || arg.startsWith('--tech=')) {
+      const val = arg.includes('=') ? arg.slice(arg.indexOf('=') + 1) : argv[++i];
+      if (!val) throw new Error('Missing value for --tech');
+      opts.tech = val.trim().toLowerCase();
+    } else if (arg === '--from' || arg.startsWith('--from=')) {
+      const val = arg.includes('=') ? arg.slice(arg.indexOf('=') + 1) : argv[++i];
+      if (!val) throw new Error('Missing value for --from');
+      opts.from = val.trim().toLowerCase();
+    } else if (arg === '--to' || arg.startsWith('--to=')) {
+      const val = arg.includes('=') ? arg.slice(arg.indexOf('=') + 1) : argv[++i];
+      if (!val) throw new Error('Missing value for --to');
+      opts.to = val.trim().toLowerCase();
+    } else if (arg === '--category' || arg.startsWith('--category=')) {
+      const val = arg.includes('=') ? arg.slice(arg.indexOf('=') + 1) : argv[++i];
+      if (!val) throw new Error('Missing value for --category');
+      opts.category = val.trim().toLowerCase();
+    } else if (arg === '--window' || arg.startsWith('--window=')) {
+      const val = arg.includes('=') ? arg.slice(arg.indexOf('=') + 1) : argv[++i];
+      if (!val) throw new Error('Missing value for --window');
+      opts.window = val.trim().toLowerCase();
+    } else if (arg === '--severity' || arg.startsWith('--severity=')) {
+      const val = arg.includes('=') ? arg.slice(arg.indexOf('=') + 1) : argv[++i];
+      if (!val) throw new Error('Missing value for --severity');
+      const sev = val.trim().toLowerCase();
+      if (!['critical', 'high', 'medium', 'low'].includes(sev)) {
+        throw new Error('Invalid --severity value (expected critical, high, medium, or low)');
+      }
+      opts.severity = sev;
     } else if (arg === '--min-grade' || arg.startsWith('--min-grade=')) {
       const val = arg.includes('=') ? arg.slice(arg.indexOf('=') + 1) : argv[++i];
       if (!val) throw new Error('Missing value for --min-grade');
@@ -429,9 +544,6 @@ async function runDomainLookup(rawDomain, opts) {
   const infraLine = `${dnsLabel} / ${emailLabel} / ${hostLabel}`;
 
   const secParts = [];
-  if (tech?.security_grade) {
-    secParts.push(`Grade ${String(tech.security_grade).toUpperCase()}`);
-  }
   if (tech && (tech.has_spf !== null || tech.has_dmarc !== null)) {
     secParts.push(
       `SPF: ${formatBool(tech.has_spf)} · DMARC: ${formatBool(tech.has_dmarc)}`,
@@ -692,17 +804,9 @@ async function runAudit(rawDomain, opts) {
   return passed ? 0 : 1;
 }
 
-function readDomainsFromSource(fileArg) {
-  let content;
-  if (fileArg === '-') {
-    content = readFileSync(0, 'utf8');
-  } else {
-    const fullPath = resolve(process.cwd(), fileArg);
-    content = readFileSync(fullPath, 'utf8');
-  }
-
+function parseDomainTokens(content) {
   const rawTokens = [];
-  for (const rawLine of content.split(/\r?\n/)) {
+  for (const rawLine of String(content).split(/\r?\n/)) {
     const noComment = rawLine.split('#', 1)[0].trim();
     if (!noComment) continue;
     for (const token of noComment.split(/[\s,;]+/)) {
@@ -713,14 +817,38 @@ function readDomainsFromSource(fileArg) {
   return rawTokens;
 }
 
-async function runBulk(fileArg, opts) {
-  if (!fileArg) {
-    throw new Error('Missing file path. Usage: sumlator bulk <file.txt>');
+function readDomainsFromSource(sourceArgs) {
+  const args = Array.isArray(sourceArgs) ? sourceArgs.filter(Boolean) : [sourceArgs].filter(Boolean);
+  if (args.length === 0) return [];
+  if (args.length === 1 && args[0] === '-') {
+    return parseDomainTokens(readFileSync(0, 'utf8'));
+  }
+  if (args.length === 1) {
+    const fullPath = resolve(process.cwd(), args[0]);
+    if (existsSync(fullPath)) {
+      return parseDomainTokens(readFileSync(fullPath, 'utf8'));
+    }
+    // If not a file on disk, treat as inline domain(s) if it looks like a domain or comma-separated list
+    const inlineTokens = parseDomainTokens(args[0]);
+    if (inlineTokens.some((tok) => normalizeDomain(tok))) {
+      return inlineTokens;
+    }
+    // Fall through to readFileSync so missing file path throws ENOENT clearly
+    return parseDomainTokens(readFileSync(fullPath, 'utf8'));
+  }
+  return parseDomainTokens(args.join(' '));
+}
+
+async function runBulk(sourceArgs, opts) {
+  const args = Array.isArray(sourceArgs) ? sourceArgs.filter(Boolean) : [sourceArgs].filter(Boolean);
+  if (args.length === 0) {
+    throw new Error('Missing file path or domains. Usage: sumlator bulk <file.txt|-|domain1 domain2>');
   }
 
-  const rawTokens = readDomainsFromSource(fileArg);
+  const label = args.length === 1 ? args[0] : `${args.length} inline arguments`;
+  const rawTokens = readDomainsFromSource(args);
   if (rawTokens.length === 0) {
-    throw new Error(`No domains found in ${fileArg}`);
+    throw new Error(`No domains found in ${label}`);
   }
 
   const validSet = new Set();
@@ -733,7 +861,7 @@ async function runBulk(fileArg, opts) {
 
   const uniqueValid = Array.from(validSet);
   if (uniqueValid.length === 0) {
-    throw new Error(`No valid domains found in ${fileArg} (${localInvalid.length} invalid entries)`);
+    throw new Error(`No valid domains found in ${label} (${localInvalid.length} invalid entries)`);
   }
 
   const apiUrl = normalizeApiUrl(opts.api);
@@ -772,6 +900,30 @@ async function runBulk(fileArg, opts) {
     return 0;
   }
 
+  if (opts.csv) {
+    const csvRows = allResults.map((item) => [
+      item.domain ?? '',
+      item.global_rank ?? '',
+      item.rank_delta ?? '',
+      item.crux_rank ?? '',
+      typeof item.pagerank === 'number' && item.pagerank > 0 ? item.pagerank.toFixed(2) : '',
+      item.primary_country ?? '',
+      item.tld ?? '',
+      item.security_grade ?? '',
+      item.has_spf === true ? 'yes' : item.has_spf === false ? 'no' : '',
+      item.has_dmarc === true ? 'yes' : item.has_dmarc === false ? 'no' : '',
+      item.cdn_provider ?? '',
+      Array.isArray(item.tech_stack) ? item.tech_stack.join('; ') : '',
+    ]);
+    console.log(
+      renderCsv(
+        ['domain', 'global_rank', 'rank_delta', 'crux_rank', 'pagerank', 'country', 'tld', 'security_grade', 'has_spf', 'has_dmarc', 'cdn_provider', 'tech_stack'],
+        csvRows,
+      ),
+    );
+    return 0;
+  }
+
   if (allResults.length > 0) {
     const tableRows = allResults.map((item) => [
       item.domain,
@@ -782,11 +934,12 @@ async function runBulk(fileArg, opts) {
         ? item.pagerank.toFixed(2)
         : '—',
       item.primary_country || '—',
+      item.security_grade || '—',
       item.tld ? `.${item.tld}` : '—',
     ]);
     console.log(
       renderGridTable(
-        ['Domain', 'Global Rank', 'Delta', 'CrUX', 'PR', 'CC', 'TLD'],
+        ['Domain', 'Global Rank', 'Delta', 'CrUX', 'PR', 'CC', 'Grade', 'TLD'],
         tableRows,
         new Set([1, 2, 3, 4]),
       ),
@@ -801,6 +954,439 @@ async function runBulk(fileArg, opts) {
   if (allMissing.length > 0 && allMissing.length <= 20) {
     console.log(`Missing: ${allMissing.join(', ')}`);
   }
+  return 0;
+}
+
+function buildBacklinksApiPath(domain, opts = {}) {
+  const params = new URLSearchParams();
+  const direction = opts.direction === 'outbound' ? 'outbound' : 'inbound';
+  params.set('direction', direction);
+  if (opts.limit) params.set('limit', String(opts.limit));
+  if (opts.offset > 0) params.set('offset', String(opts.offset));
+  if (opts.tld) params.set('tld', opts.tld);
+  if (opts.q) params.set('q', opts.q);
+  return `/api/v1/backlinks/${encodeURIComponent(domain)}?${params.toString()}`;
+}
+
+async function runBacklinks(rawDomain, opts) {
+  if (!rawDomain) {
+    throw new Error('Missing domain. Usage: sumlator backlinks <domain> [--direction inbound|outbound] [--tld org] [--limit 20]');
+  }
+  const domain = normalizeDomain(rawDomain);
+  if (!domain) throw new Error(`Invalid domain: "${rawDomain}"`);
+  if (opts.direction && opts.direction !== 'inbound' && opts.direction !== 'outbound') {
+    throw new Error(`Invalid --direction "${opts.direction}" for backlinks (expected inbound or outbound)`);
+  }
+
+  const apiUrl = normalizeApiUrl(opts.api);
+  const data = await apiRequest(apiUrl, buildBacklinksApiPath(domain, opts), {
+    apiKey: opts.apiKey,
+    timeoutMs: opts.timeoutMs,
+  });
+
+  if (opts.json) {
+    console.log(JSON.stringify(data, null, 2));
+    return 0;
+  }
+
+  if (data.available === false) {
+    console.log(data.message || `Backlink graph is currently unavailable for ${domain}.`);
+    return 0;
+  }
+
+  const items = Array.isArray(data.items) ? data.items : [];
+  if (opts.csv) {
+    const csvRows = items.map((item) => [
+      item.domain ?? '',
+      item.global_rank ?? '',
+      item.pr_rank ?? '',
+      item.hc_rank ?? '',
+      item.in_degree ?? '',
+      item.out_degree ?? '',
+      item.tld ?? '',
+    ]);
+    console.log(renderCsv(['domain', 'global_rank', 'cc_pr_rank', 'cc_hc_rank', 'in_degree', 'out_degree', 'tld'], csvRows));
+    return 0;
+  }
+
+  if (items.length === 0) {
+    console.log(`No ${data.direction || opts.direction || 'inbound'} backlinks found for ${domain}.`);
+    return 0;
+  }
+
+  const rows = items.map((item) => [
+    item.domain || '—',
+    formatRank(item.global_rank),
+    item.pr_rank ? `#${formatNumber(item.pr_rank)}` : '—',
+    item.hc_rank ? `#${formatNumber(item.hc_rank)}` : '—',
+    formatNumber(item.in_degree),
+    item.tld ? `.${item.tld}` : '—',
+  ]);
+  console.log(renderGridTable(['Domain', 'Global Rank', 'CC PR Rank', 'HC Rank', 'In-Degree', 'TLD'], rows, new Set([1, 2, 3, 4])));
+  const totalLabel =
+    typeof data.total === 'number'
+      ? `${formatNumber(data.total)}${data.total_is_exact === false ? '+' : ''}`
+      : String(items.length);
+  const partialNote = data.total_is_exact === false ? ' (partial scan)' : '';
+  console.log(
+    `Backlinks (${data.direction || 'inbound'}) for ${domain}: ${formatNumber(data.in_degree ?? 0)} inbound · ${formatNumber(data.out_degree ?? 0)} outbound · matched ${totalLabel}${partialNote} · showing ${items.length} · ${apiUrl}/site/${domain}`,
+  );
+  return 0;
+}
+
+function buildCveListApiPath(opts = {}) {
+  const params = new URLSearchParams();
+  if (opts.tech) params.set('tech', opts.tech);
+  if (opts.kev) params.set('kev', '1');
+  if (opts.severity) params.set('severity', opts.severity);
+  if (opts.q) params.set('q', opts.q);
+  if (opts.limit) params.set('limit', String(opts.limit));
+  const qs = params.toString();
+  return qs ? `/api/v1/cve?${qs}` : '/api/v1/cve';
+}
+
+async function runCve(target, opts) {
+  const apiUrl = normalizeApiUrl(opts.api);
+
+  // Mode 1: Single CVE ID lookup (e.g. CVE-2024-3094)
+  if (target && CVE_ID_RE.test(target.trim())) {
+    const cveId = target.trim().toUpperCase();
+    const data = await apiRequest(apiUrl, `/api/v1/cve/${encodeURIComponent(cveId)}`, {
+      apiKey: opts.apiKey,
+      timeoutMs: opts.timeoutMs,
+    });
+    if (opts.json) {
+      console.log(JSON.stringify(data, null, 2));
+      return 0;
+    }
+    const techSlugs = Array.isArray(data.rules)
+      ? Array.from(new Set(data.rules.map((r) => r && r.tech_slug).filter(Boolean))).join(', ')
+      : '';
+    const affectedSites = data.telemetry?.affected_sites ?? null;
+    const confidenceTier = data.telemetry?.primary_confidence_tier ?? '';
+    if (opts.csv) {
+      console.log(
+        renderCsv(
+          ['cve_id', 'tech_slugs', 'cvss_score', 'cvss_severity', 'epss_score', 'is_kev', 'affected_sites', 'confidence_tier', 'title'],
+          [[
+            data.cve_id ?? cveId,
+            techSlugs,
+            data.cvss_score ?? '',
+            data.cvss_severity ?? '',
+            data.epss_score ?? '',
+            data.is_kev ? 'yes' : 'no',
+            affectedSites ?? '',
+            confidenceTier,
+            data.title ?? '',
+          ]],
+        ),
+      );
+      return 0;
+    }
+    const rows = [
+      ['CVE ID', data.cve_id || cveId],
+      ['Title', truncateCell(data.title || '—', 72)],
+      ['Technologies', techSlugs || '—'],
+      ['CVSS', data.cvss_score != null ? `${data.cvss_score} (${data.cvss_severity || 'N/A'})` : '—'],
+      ['EPSS', typeof data.epss_score === 'number' ? `${(data.epss_score * 100).toFixed(2)}%` : '—'],
+      ['CISA KEV', formatBool(Boolean(data.is_kev), 'YES (Known Exploited)', 'No')],
+      ['Affected Sites', formatNumber(affectedSites)],
+      ['Confidence', confidenceTier || '—'],
+      ['Published', data.published_at ? String(data.published_at).slice(0, 10) : '—'],
+      ['Catalog URL', data.detail_url || `${apiUrl}/cve/${cveId}`],
+    ];
+    console.log(renderKeyValueTable(`SUMLATOR CVE TELEMETRY · ${cveId}`, rows));
+    return 0;
+  }
+
+  // Mode 2: Domain passive CVE check (e.g. sumlator cve example.com)
+  if (target) {
+    const domain = normalizeDomain(target);
+    if (!domain) {
+      throw new Error(`Invalid CVE ID or domain: "${target}". Expected CVE-YYYY-NNNN or a domain name.`);
+    }
+    const profile = await apiRequest(apiUrl, `/api/v1/domain/${encodeURIComponent(domain)}`, {
+      apiKey: opts.apiKey,
+      timeoutMs: opts.timeoutMs,
+    });
+    const adv = profile.security_advisories || {
+      summary: { total: 0, high_confidence_count: 0, advisory_count: 0, kev_count: 0, eol_count: 0 },
+      high_confidence: [],
+      advisory_os_backport: [],
+      eol_versions: [],
+      disclaimer: '',
+    };
+    const allMatches = [
+      ...(Array.isArray(adv.high_confidence) ? adv.high_confidence : []),
+      ...(Array.isArray(adv.advisory_os_backport) ? adv.advisory_os_backport : []),
+    ];
+
+    if (opts.json) {
+      console.log(JSON.stringify({ domain, security_advisories: adv }, null, 2));
+      return 0;
+    }
+
+    if (opts.csv) {
+      const csvRows = allMatches.map((m) => [
+        domain,
+        m.cve_id ?? '',
+        m.tech_slug ?? '',
+        m.detected_version ?? '',
+        m.confidence_tier ?? '',
+        m.cvss_score ?? '',
+        m.cvss_severity ?? '',
+        m.epss_score ?? '',
+        m.is_kev ? 'yes' : 'no',
+        m.title ?? '',
+      ]);
+      console.log(
+        renderCsv(
+          ['domain', 'cve_id', 'tech_slug', 'detected_version', 'confidence_tier', 'cvss_score', 'cvss_severity', 'epss_score', 'is_kev', 'title'],
+          csvRows,
+        ),
+      );
+      return 0;
+    }
+
+    if (allMatches.length === 0) {
+      console.log(`No passive CVE advisories detected for ${domain}.`);
+    } else {
+      const rows = allMatches.map((m) => [
+        m.cve_id || '—',
+        m.tech_slug || '—',
+        m.detected_version || '—',
+        m.confidence_tier || '—',
+        m.cvss_score != null ? String(m.cvss_score) : '—',
+        m.is_kev ? 'KEV' : '—',
+        truncateCell(m.title || '—', 36),
+      ]);
+      console.log(
+        renderGridTable(['CVE ID', 'Tech', 'Version', 'Tier', 'CVSS', 'KEV', 'Title'], rows, new Set([4])),
+      );
+    }
+    const summary = adv.summary || {};
+    console.log(
+      `Passive CVE Summary (${domain}): ${summary.high_confidence_count ?? 0} high-confidence · ${summary.advisory_count ?? 0} advisory · ${summary.kev_count ?? 0} KEV · ${summary.eol_count ?? 0} EOL`,
+    );
+    return 0;
+  }
+
+  // Mode 3: List web CVEs (/api/v1/cve)
+  const data = await apiRequest(apiUrl, buildCveListApiPath(opts), {
+    apiKey: opts.apiKey,
+    timeoutMs: opts.timeoutMs,
+  });
+  if (opts.json) {
+    console.log(JSON.stringify(data, null, 2));
+    return 0;
+  }
+  const items = Array.isArray(data.items) ? data.items : [];
+  const totalCount = data.meta?.total ?? items.length;
+  const techForItem = (c) =>
+    c.primary_tech_slug || (Array.isArray(c.tech_slugs) && c.tech_slugs.length > 0 ? c.tech_slugs.join(', ') : '');
+  if (opts.csv) {
+    const csvRows = items.map((c) => [
+      c.cve_id ?? '',
+      techForItem(c),
+      c.cvss_score ?? '',
+      c.cvss_severity ?? '',
+      c.epss_score ?? '',
+      c.is_kev ? 'yes' : 'no',
+      c.affected_sites ?? '',
+      c.confidence_tier ?? '',
+      c.title ?? '',
+    ]);
+    console.log(
+      renderCsv(
+        ['cve_id', 'primary_tech_slug', 'cvss_score', 'cvss_severity', 'epss_score', 'is_kev', 'affected_sites', 'confidence_tier', 'title'],
+        csvRows,
+      ),
+    );
+    return 0;
+  }
+  if (items.length === 0) {
+    console.log('No CVEs matched the given filters.');
+    return 0;
+  }
+  const rows = items.map((c) => [
+    c.cve_id || '—',
+    techForItem(c) || '—',
+    c.cvss_score != null ? String(c.cvss_score) : '—',
+    c.is_kev ? 'KEV' : '—',
+    formatNumber(c.affected_sites),
+    truncateCell(c.title || '—', 38),
+  ]);
+  console.log(renderGridTable(['CVE ID', 'Tech', 'CVSS', 'KEV', 'Sites', 'Title'], rows, new Set([2, 4])));
+  console.log(`Showing ${items.length} of ${formatNumber(totalCount)} tracked web CVEs · ${apiUrl}/cve`);
+  return 0;
+}
+
+async function runOwnership(targetTokens, opts) {
+  const query = Array.isArray(targetTokens) ? targetTokens.join(' ').trim() : String(targetTokens || '').trim();
+  if (!query) {
+    throw new Error('Missing domain or identifier. Usage: sumlator ownership <domain|pub-...|GTM-...> [--limit 20]');
+  }
+  const apiUrl = normalizeApiUrl(opts.api);
+  const path = `/api/v1/tools/ownership?q=${encodeURIComponent(query)}&limit=${encodeURIComponent(String(opts.limit || 20))}`;
+  const data = await apiRequest(apiUrl, path, {
+    apiKey: opts.apiKey,
+    timeoutMs: opts.timeoutMs,
+  });
+
+  if (opts.json) {
+    console.log(JSON.stringify(data, null, 2));
+    return 0;
+  }
+
+  const sites = Array.isArray(data.sites) ? data.sites : [];
+  if (opts.csv) {
+    const csvRows = sites.map((s) => [
+      s.domain ?? '',
+      s.score ?? '',
+      s.global_rank ?? '',
+      s.country ?? '',
+      Array.isArray(s.shared) ? s.shared.map((x) => `${x.type}:${x.value}`).join('; ') : '',
+      Array.isArray(s.tech_stack) ? s.tech_stack.join('; ') : '',
+    ]);
+    console.log(renderCsv(['domain', 'score', 'global_rank', 'country', 'shared_signals', 'tech_stack'], csvRows));
+    return 0;
+  }
+
+  const signals = Array.isArray(data.signals) ? data.signals : [];
+  if (signals.length > 0) {
+    const sigRows = signals.slice(0, 15).map((sig) => [
+      sig.label || sig.type || '—',
+      truncateCell(sig.value || '—', 38),
+      formatNumber(sig.sites),
+      sig.confidence != null ? `${sig.confidence}%` : '—',
+    ]);
+    console.log(renderGridTable(['Signal', 'Value', 'Sites', 'Confidence'], sigRows, new Set([2, 3])));
+  }
+
+  if (sites.length === 0) {
+    console.log(`No sibling domains found for ownership query "${query}".`);
+  } else {
+    const siteRows = sites.map((s) => [
+      s.domain || '—',
+      String(s.score ?? '—'),
+      formatRank(s.global_rank),
+      s.country || '—',
+      truncateCell(Array.isArray(s.shared) ? s.shared.map((x) => x.value).join(', ') : '—', 38),
+    ]);
+    console.log(renderGridTable(['Sibling Domain', 'Score', 'Global Rank', 'CC', 'Shared IDs'], siteRows, new Set([1, 2])));
+  }
+
+  const truncNote = data.truncated ? ' (truncated)' : '';
+  console.log(
+    `Ownership (${data.mode || 'domain'}): ${formatNumber(data.total ?? sites.length)} sibling sites${truncNote} · ${signals.length}/${data.signals_total ?? signals.length} signals · ${apiUrl}/tools/reverse-ownership?q=${encodeURIComponent(query)}`,
+  );
+  return 0;
+}
+
+function buildMigrationsApiPath(opts = {}) {
+  const params = new URLSearchParams();
+  if (opts.window) params.set('window', opts.window);
+  if (opts.category) params.set('category', opts.category);
+  if (opts.direction) params.set('direction', opts.direction);
+  if (opts.tech) {
+    params.set('tech', opts.tech);
+  } else if (opts.from) {
+    params.set('tech', opts.from);
+  } else if (opts.to) {
+    params.set('tech', opts.to);
+  }
+  // When both --from and --to are set, fetch up to 100 flows for the source tech so rare pairs are not dropped by default limit=20.
+  const effectiveLimit = opts.from && opts.to ? 100 : opts.limit;
+  if (effectiveLimit) params.set('limit', String(effectiveLimit));
+  const qs = params.toString();
+  return qs ? `/api/v1/migrations?${qs}` : '/api/v1/migrations';
+}
+
+function matchesMigrationSide(slug, name, filter) {
+  if (!filter) return true;
+  const f = filter.toLowerCase();
+  return String(slug || '').toLowerCase() === f || String(name || '').toLowerCase() === f;
+}
+
+async function runMigrations(opts) {
+  if (opts.direction && !['gainers', 'losers', 'flows'].includes(opts.direction)) {
+    throw new Error(`Invalid --direction "${opts.direction}" for migrations (expected gainers, losers, or flows)`);
+  }
+  if (opts.window && !['30d', '90d', 'all'].includes(opts.window)) {
+    throw new Error(`Invalid --window "${opts.window}" (expected 30d, 90d, or all)`);
+  }
+
+  const apiUrl = normalizeApiUrl(opts.api);
+  const data = await apiRequest(apiUrl, buildMigrationsApiPath(opts), {
+    apiKey: opts.apiKey,
+    timeoutMs: opts.timeoutMs,
+  });
+
+  let flows = Array.isArray(data.flows) ? data.flows : [];
+  if (opts.from || opts.to) {
+    flows = flows.filter(
+      (f) => matchesMigrationSide(f.from_slug, f.from, opts.from) && matchesMigrationSide(f.to_slug, f.to, opts.to),
+    );
+  }
+
+  const outData = opts.from || opts.to ? { ...data, flows } : data;
+  if (opts.json) {
+    console.log(JSON.stringify(outData, null, 2));
+    return 0;
+  }
+
+  if (opts.csv) {
+    if (opts.direction === 'gainers' || opts.direction === 'losers') {
+      const list = Array.isArray(data[opts.direction]) ? data[opts.direction] : [];
+      console.log(
+        renderCsv(
+          ['group', 'slug', 'name', 'joined', 'left', 'net', 'retention_pct'],
+          list.map((t) => [t.group ?? '', t.slug ?? '', t.name ?? '', t.joined ?? '', t.left ?? '', t.net ?? '', t.retention_pct ?? '']),
+        ),
+      );
+      return 0;
+    }
+    console.log(
+      renderCsv(
+        ['group', 'from', 'from_slug', 'to', 'to_slug', 'count', 'top_count', 'pct_of_left'],
+        flows.map((f) => [f.group ?? '', f.from ?? '', f.from_slug ?? '', f.to ?? '', f.to_slug ?? '', f.count ?? '', f.top_count ?? '', f.pct_of_left ?? '']),
+      ),
+    );
+    return 0;
+  }
+
+  if (opts.direction === 'gainers' || opts.direction === 'losers') {
+    const list = Array.isArray(data[opts.direction]) ? data[opts.direction] : [];
+    if (list.length === 0) {
+      console.log(`No migration ${opts.direction} matched.`);
+      return 0;
+    }
+    const rows = list.map((t) => [
+      t.group || '—',
+      t.name || t.slug || '—',
+      `+${formatNumber(t.joined)}`,
+      `-${formatNumber(t.left)}`,
+      t.net > 0 ? `+${formatNumber(t.net)}` : formatNumber(t.net),
+      t.retention_pct != null ? `${t.retention_pct}%` : '—',
+    ]);
+    console.log(renderGridTable(['Group', 'Technology', 'Joined', 'Left', 'Net', 'Retention'], rows, new Set([2, 3, 4, 5])));
+    return 0;
+  }
+
+  if (flows.length === 0) {
+    console.log('No technology migration flows matched the given filters.');
+    return 0;
+  }
+  const rows = flows.map((f) => [
+    f.group || '—',
+    f.from || f.from_slug || '—',
+    f.to || f.to_slug || '—',
+    formatNumber(f.count),
+    formatNumber(f.top_count),
+    f.pct_of_left != null ? `${f.pct_of_left}%` : '—',
+  ]);
+  console.log(renderGridTable(['Group', 'From', 'To', 'Switches', 'Top Sites', '% of Left'], rows, new Set([3, 4, 5])));
+  console.log(`Migrations (${opts.window || 'all'}): ${flows.length} flows · ${apiUrl}/migrations`);
   return 0;
 }
 
@@ -978,8 +1564,28 @@ async function main() {
     return;
   }
 
+  if (first === 'backlinks') {
+    process.exitCode = await runBacklinks(second, opts);
+    return;
+  }
+
+  if (first === 'cve') {
+    process.exitCode = await runCve(second, opts);
+    return;
+  }
+
+  if (first === 'ownership') {
+    process.exitCode = await runOwnership(positional.slice(1), opts);
+    return;
+  }
+
+  if (first === 'migrations') {
+    process.exitCode = await runMigrations(opts);
+    return;
+  }
+
   if (first === 'bulk') {
-    process.exitCode = await runBulk(second, opts);
+    process.exitCode = await runBulk(positional.slice(1), opts);
     return;
   }
 
@@ -1000,4 +1606,21 @@ if (process.env.SUMLATOR_CLI_NO_AUTO_RUN !== '1') {
   });
 }
 
-export { buildReverseApiPath, main, normalizeApiUrl, normalizeDomain, parseArgs, runReverse };
+export {
+  buildBacklinksApiPath,
+  buildCveListApiPath,
+  buildMigrationsApiPath,
+  buildReverseApiPath,
+  csvCell,
+  main,
+  normalizeApiUrl,
+  normalizeDomain,
+  parseArgs,
+  renderCsv,
+  runBacklinks,
+  runBulk,
+  runCve,
+  runMigrations,
+  runOwnership,
+  runReverse,
+};
