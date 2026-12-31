@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sumlator CLI — Zero-Dependency Web Stack Search &amp; Security Audit CLI</title>
+  <meta name="description" content="Zero-dependency Node 18+ CLI for Sumlator raw HTML/Header search across 6.6M+ sites, 19.39M+ rankings, reverse stack lookup, ZSTD evidence &amp; CI/CD security gates.">
+  <link rel="canonical" href="https://tqpqpqp.github.io/sumlator-cli/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Sumlator CLI — Zero-Dependency Web Stack &amp; Security Audit CLI">
+  <meta property="og:description" content="Run npx -y github:tqpqpqp/sumlator-cli with zero runtime dependencies for raw HTML/Header search, reverse stack lookup, bulk checks, and CI/CD security audits.">
+  <meta property="og:url" content="https://tqpqpqp.github.io/sumlator-cli/">
+  <meta name="twitter:card" content="summary">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "WebPage", "name": "Sumlator CLI — Zero-Dependency Node.js Web Stack Search & Security Audit CLI", "url": "https://tqpqpqp.github.io/sumlator-cli/", "description": "Zero-dependency Node.js 18+ CLI for Sumlator raw HTML/Header search (6.6M+ sites), 19.39M+ domain rankings, reverse stack lookup, ZSTD evidence & CI/CD security audits."}, {"@type": "SoftwareApplication", "name": "Sumlator CLI (sumlator)", "applicationCategory": "DeveloperApplication", "operatingSystem": "Cross-platform", "softwareVersion": "1.2.1", "license": "https://opensource.org/licenses/MIT", "url": "https://github.com/tqpqpqp/sumlator-cli", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@type": "Organization", "name": "Sumlator", "url": "https://sumlator.com"}}]}</script>
+  <style>
+    :root {
+      --bg: #09090b;
+      --panel: #111114;
+      --border: #27272a;
+      --border-strong: #3f3f46;
+      --fg: #fafafa;
+      --muted: #a1a1aa;
+      --code-bg: #18181b;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #ffffff;
+        --panel: #fafafa;
+        --border: #e4e4e7;
+        --border-strong: #d4d4d8;
+        --fg: #09090b;
+        --muted: #52525b;
+        --code-bg: #f4f4f5;
+      }
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+    a { color: var(--fg); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+    a:hover { text-decoration-color: var(--fg); }
+    code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-variant-numeric: tabular-nums; }
+    .wrap { max-width: 1200px; margin: 0 auto; padding: 28px 20px 64px; }
+    header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 18px; border-bottom: 1px solid var(--border); }
+    .brand { font-weight: 600; font-size: 15px; letter-spacing: -0.01em; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; }
+    .badge { font-size: 11px; padding: 2px 7px; border: 1px solid var(--border-strong); border-radius: 4px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    nav { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; }
+    nav a { text-decoration: none; color: var(--muted); }
+    nav a:hover { color: var(--fg); }
+    .hero { padding: 30px 0 24px; border-bottom: 1px solid var(--border); }
+    h1 { font-size: clamp(24px, 3vw, 34px); font-weight: 600; letter-spacing: -0.025em; margin: 0 0 10px; line-height: 1.15; }
+    .lead { margin: 0 0 16px; max-width: 820px; color: var(--muted); font-size: 15px; }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 5px; font-size: 13px; font-weight: 500; text-decoration: none; border: 1px solid var(--border-strong); background: var(--panel); color: var(--fg); cursor: pointer; }
+    .btn-primary { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+    .btn:hover { opacity: 0.88; }
+    .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; margin-top: 18px; }
+    .metric { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 12px 14px; }
+    .metric strong { display: block; font-size: 20px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+    .metric span { font-size: 12px; color: var(--muted); }
+    section { padding: 28px 0; border-bottom: 1px solid var(--border); }
+    h2 { font-size: 18px; font-weight: 600; letter-spacing: -0.015em; margin: 0 0 14px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+    .card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13.5px; font-weight: 600; }
+    .card-desc { margin: 0; font-size: 12.5px; color: var(--muted); }
+    pre { margin: 0; padding: 10px 12px; background: var(--code-bg); border-radius: 4px; overflow-x: auto; font-size: 12px; line-height: 1.5; }
+    .copy-btn { font-size: 12px; padding: 4px 9px; border-radius: 4px; border: 1px solid var(--border-strong); background: var(--code-bg); color: var(--fg); cursor: pointer; white-space: nowrap; }
+    .copy-btn:hover { border-color: var(--fg); }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 10px 13px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { background: var(--panel); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 600; }
+    tr:last-child td { border-bottom: 0; }
+    .links-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; font-size: 13px; }
+    .links-grid ul { margin: 6px 0 0; padding-left: 18px; }
+    .links-grid li { margin-bottom: 5px; color: var(--muted); }
+    footer { padding-top: 20px; font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <a class="brand" href="https://sumlator.com">Sumlator CLI <span class="badge">v1.2.1 · MIT · Zero Deps</span></a>
+      <nav aria-label="Primary links">
+        <a href="https://sumlator.com/developers">API &amp; CLI Docs</a>
+        <a href="https://sumlator.com/explorer">Raw Search</a>
+        <a href="https://tqpqpqp.github.io/sumlator-mcp/">MCP Docs</a>
+        <a href="https://tqpqpqp.github.io/sumlator-open-datasets/">Open Datasets</a>
+        <a href="https://github.com/tqpqpqp/sumlator-cli">GitHub Repo</a>
+      </nav>
+    </header>
+
+    <div class="hero">
+      <h1>Sumlator CLI — Zero-Dependency Web Stack &amp; Security Audit Tool</h1>
+      <p class="lead">Run directly from your terminal with Node.js 18+ built-in <code>fetch</code> and zero npm dependencies. Query raw HTML/scripts and HTTP headers across 6.6M+ crawled websites, look up 19.39M+ domain rankings, inspect ZSTD crawl evidence, and enforce HTTP security / TLS / SPF / DMARC gates in CI/CD.</p>
+      <div class="cta-row">
+        <button type="button" class="btn btn-primary copy-btn" data-copy="npx -y github:tqpqpqp/sumlator-cli search &#x27;html:&quot;js.stripe.com&quot;&#x27;">Copy Quickstart Command</button>
+        <a class="btn" href="https://github.com/tqpqpqp/sumlator-cli/releases/tag/v1.2.1">Release v1.2.1</a>
+        <a class="btn" href="https://tqpqpqp.github.io/sumlator-mcp/">20-Tool MCP Docs</a>
+        <a class="btn" href="https://tqpqpqp.github.io/sumlator-open-datasets/">CC BY 4.0 Datasets</a>
+      </div>
+      <div class="metrics">
+        <div class="metric"><strong>0 Deps</strong><span>Pure Node.js 18+ · MIT Licensed</span></div>
+        <div class="metric"><strong>6 Commands</strong><span>search · reverse · evidence · rank · audit · bulk</span></div>
+        <div class="metric"><strong>6.62M+</strong><span>Crawled sites · 9,200+ tech fingerprints</span></div>
+        <div class="metric"><strong>19.39M+</strong><span>Multi-source ranked global domains</span></div>
+        <div class="metric"><strong>500 / batch</strong><span>Bulk domain lookup via file or stdin</span></div>
+        <div class="metric"><strong>Exit 0 / 1</strong><span>Drop-in CI/CD security policy gate</span></div>
+      </div>
+    </div>
+
+    <section id="recipes">
+      <h2>Command Recipes (Zero Auth Required)</h2>
+      <div class="grid">
+        <article class="card">
+  <div class="card-head"><span>1. Raw Web Stack Search (search)</span><button type="button" class="copy-btn" data-copy="npx -y github:tqpqpqp/sumlator-cli search &#x27;html:&quot;js.stripe.com&quot; tech:next-js&#x27;
+npx -y github:tqpqpqp/sumlator-cli search &#x27;header:&quot;content-security-policy&quot; country:US&#x27;
+npx -y github:tqpqpqp/sumlator-cli search &#x27;tech:cloudflare path:/pricing&#x27; --json">Copy</button></div>
+  <p class="card-desc">Query raw HTML/script tags (`html:`), HTTP headers (`header:`), body text (`body:`), multi-level paths (`path:`), 9,200+ technologies (`tech:`), DNS/email (`spf:`, `has:bimi`, `has:ipv6`), AppSec (`eol:`, `missing:`, `ip:`, `issuer:`, `sec:`), and JSON-LD (`schema:`) across 6.6M+ crawled sites.</p>
+  <pre><code>npx -y github:tqpqpqp/sumlator-cli search &#x27;html:&quot;js.stripe.com&quot; tech:next-js&#x27;
+npx -y github:tqpqpqp/sumlator-cli search &#x27;header:&quot;content-security-policy&quot; country:US&#x27;
+npx -y github:tqpqpqp/sumlator-cli search &#x27;tech:cloudflare path:/pricing&#x27; --json</code></pre>
+</article><article class="card">
+  <div class="card-head"><span>2. Reverse Script, Header &amp; Stack Lookup (reverse)</span><button type="button" class="copy-btn" data-copy="npx -y github:tqpqpqp/sumlator-cli reverse stripe.com
+npx -y github:tqpqpqp/sumlator-cli reverse &#x27;js.stripe.com&#x27; --limit 15
+npx -y github:tqpqpqp/sumlator-cli reverse &#x27;x-vercel-id&#x27; --json">Copy</button></div>
+  <p class="card-desc">Extract rare `&lt;script src&gt;`, HTTP headers, and `/paths` from any domain — or find every website sharing a specific snippet, header, or path.</p>
+  <pre><code>npx -y github:tqpqpqp/sumlator-cli reverse stripe.com
+npx -y github:tqpqpqp/sumlator-cli reverse &#x27;js.stripe.com&#x27; --limit 15
+npx -y github:tqpqpqp/sumlator-cli reverse &#x27;x-vercel-id&#x27; --json</code></pre>
+</article><article class="card">
+  <div class="card-head"><span>3. Raw ZSTD Crawl Evidence &amp; Detection Proof (evidence)</span><button type="button" class="copy-btn" data-copy="npx -y github:tqpqpqp/sumlator-cli evidence cloudflare.com
+npx -y github:tqpqpqp/sumlator-cli evidence stripe.com --json">Copy</button></div>
+  <p class="card-desc">Inspect immutable ZSTD crawl evidence, raw HTTP response headers, and exact technology detection provenance for any domain.</p>
+  <pre><code>npx -y github:tqpqpqp/sumlator-cli evidence cloudflare.com
+npx -y github:tqpqpqp/sumlator-cli evidence stripe.com --json</code></pre>
+</article><article class="card">
+  <div class="card-head"><span>4. Multi-Source Domain Profile &amp; Ranking Lookup</span><button type="button" class="copy-btn" data-copy="npx -y github:tqpqpqp/sumlator-cli google.com
+npx -y github:tqpqpqp/sumlator-cli github.com --json">Copy</button></div>
+  <p class="card-desc">Fetch Global Rank (19.39M+ domains across 9 public sources), Chrome CrUX bucket, Open PageRank, DNS/Email/Hosting providers, Security Grade, and Domain Age.</p>
+  <pre><code>npx -y github:tqpqpqp/sumlator-cli google.com
+npx -y github:tqpqpqp/sumlator-cli github.com --json</code></pre>
+</article><article class="card">
+  <div class="card-head"><span>5. Live Security Audit CI/CD Gate (audit)</span><button type="button" class="copy-btn" data-copy="npx -y github:tqpqpqp/sumlator-cli audit example.com --min-grade A --require-dmarc --require-spf
+npx -y github:tqpqpqp/sumlator-cli audit example.com --min-grade B --json">Copy</button></div>
+  <p class="card-desc">Inspect HTTP security headers (`A+` to `F`), SSL/TLS certificate status, SPF, and DMARC. Exits with code `0` on pass and `1` on fail for GitHub Actions or local CI.</p>
+  <pre><code>npx -y github:tqpqpqp/sumlator-cli audit example.com --min-grade A --require-dmarc --require-spf
+npx -y github:tqpqpqp/sumlator-cli audit example.com --min-grade B --json</code></pre>
+</article><article class="card">
+  <div class="card-head"><span>6. Bulk Domain Lookup (bulk)</span><button type="button" class="copy-btn" data-copy="npx -y github:tqpqpqp/sumlator-cli bulk domains.txt
+cat domains.txt | npx -y github:tqpqpqp/sumlator-cli bulk - --json">Copy</button></div>
+  <p class="card-desc">Read domains from a text file or stdin (`-`), batch up to 500 domains per request, and render a ranked ASCII table or JSON.</p>
+  <pre><code>npx -y github:tqpqpqp/sumlator-cli bulk domains.txt
+cat domains.txt | npx -y github:tqpqpqp/sumlator-cli bulk - --json</code></pre>
+</article>
+      </div>
+    </section>
+
+    <section id="options">
+      <h2>Options &amp; Environment Variables</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Flag</th>
+              <th>Environment Variable</th>
+              <th>Default</th>
+              <th>Description</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><code>--api &lt;url&gt;</code></td><td><code>SUMLATOR_API_URL</code></td><td><code>https://sumlator.com</code></td><td>Custom Sumlator API base URL</td></tr><tr><td><code>--api-key &lt;key&gt;</code></td><td><code>SUMLATOR_API_KEY</code></td><td><code>(empty)</code></td><td>Optional API key sent as X-API-Key</td></tr><tr><td><code>--limit &lt;n&gt;</code></td><td><code>—</code></td><td><code>20</code></td><td>Max results for search / reverse (1-50)</td></tr><tr><td><code>--no-live</code></td><td><code>—</code></td><td><code>false</code></td><td>Disable live fetch fallback in reverse domain lookup</td></tr><tr><td><code>--min-grade &lt;grade&gt;</code></td><td><code>—</code></td><td><code>B</code></td><td>Minimum security grade for audit (A+, A, B, C, D, F)</td></tr><tr><td><code>--require-dmarc</code></td><td><code>—</code></td><td><code>false</code></td><td>Fail audit (exit 1) if DMARC record is missing</td></tr><tr><td><code>--require-spf</code></td><td><code>—</code></td><td><code>false</code></td><td>Fail audit (exit 1) if SPF record is missing</td></tr><tr><td><code>--json</code></td><td><code>—</code></td><td><code>false</code></td><td>Print machine-readable JSON output</td></tr><tr><td><code>--timeout &lt;ms&gt;</code></td><td><code>—</code></td><td><code>20000</code></td><td>HTTP request timeout (1000-120000 ms)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="ecosystem">
+      <h2>Sumlator Open-Source Ecosystem</h2>
+      <div class="links-grid">
+        <div>
+          <strong>Developer Tools &amp; Portals</strong>
+          <ul>
+            <li><a href="https://tqpqpqp.github.io/sumlator-mcp/">Sumlator MCP Server Docs (20 Zero-Auth Tools)</a></li>
+            <li><a href="https://tqpqpqp.github.io/sumlator-open-datasets/">Sumlator Open Datasets Portal (CC BY 4.0 Parquet/CSV)</a></li>
+            <li><a href="https://tqpqpqp.github.io/sumlator-security-audit/">GitHub Action Docs</a> (<a href="https://github.com/tqpqpqp/sumlator-security-audit">GitHub</a>) — GitHub Action CI/CD gate</li>
+            <li><a href="https://tqpqpqp.github.io/sumlator-sheets/">Google Sheets Formulas</a> (<a href="https://github.com/tqpqpqp/sumlator-sheets">GitHub</a>) — Google Sheets Apps Script formulas</li>
+          </ul>
+        </div>
+        <div>
+          <strong>Live Web Tools &amp; Research</strong>
+          <ul>
+            <li><a href="https://sumlator.com/explorer">Raw HTML/Header/Script Search Engine</a></li>
+            <li><a href="https://sumlator.com/tools/reverse-stack">Reverse Script, Header &amp; Stack Lookup</a></li>
+            <li><a href="https://sumlator.com/cve">Aggregate Web CVE Exposure Telemetry</a></li>
+            <li><a href="https://sumlator.com/reports">SHA-256 Verified Empirical Studies</a></li>
+            <li><a href="https://sumlator.com/developers">OpenAPI &amp; Developer Documentation</a></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <span>MIT Licensed · Zero runtime dependencies · Node.js 18+</span>
+      <span>Published by <a href="https://sumlator.com">Sumlator</a> · <a href="https://github.com/tqpqpqp">github.com/tqpqpqp</a></span>
+    </footer>
+  </div>
+  <script>
+    document.querySelectorAll('.copy-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var val = btn.getAttribute('data-copy') || '';
+        if (!val) return;
+        var orig = btn.textContent;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(val).then(function () {
+            btn.textContent = 'Copied!';
+            setTimeout(function () { btn.textContent = orig; }, 1400);
+          });
+        }
+      });
+    });
+  </script>
+</body>
+</html>
