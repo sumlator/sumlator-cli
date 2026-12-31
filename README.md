@@ -1,12 +1,4 @@
-# Sumlator CLI (`sumlator-cli` v2.0)
-
-[![npm version](https://img.shields.io/npm/v/sumlator-cli?style=flat&color=09090b)](https://www.npmjs.com/package/sumlator-cli)
-[![GHCR Container](https://img.shields.io/badge/GHCR-ghcr.io%2Ftqpqpqp%2Fsumlator--cli_v2.0.0-09090b?style=flat)](https://github.com/tqpqpqp/sumlator-cli/pkgs/container/sumlator-cli)
-[![Homebrew Tap](https://img.shields.io/badge/Homebrew-brew_install_tqpqpqp%2Ftap%2Fsumlator-09090b?style=flat)](https://github.com/tqpqpqp/homebrew-tap)
-[![Scoop Bucket](https://img.shields.io/badge/Scoop-scoop_install_sumlator-09090b?style=flat)](https://github.com/tqpqpqp/scoop-bucket)
-
-> Live docs & interactive recipes: https://tqpqpqp.github.io/sumlator-cli/
-> Install via **npm** (`npx -y sumlator-cli`), **Homebrew** (`brew install tqpqpqp/tap/sumlator`), **Windows Scoop** (`scoop bucket add sumlator https://github.com/tqpqpqp/scoop-bucket && scoop install sumlator`), or **Docker/GHCR** (`docker run --rm ghcr.io/tqpqpqp/sumlator-cli:latest`).
+# Sumlator CLI (`sumlator` v2.0)
 
 > Live docs & setup portal: https://tqpqpqp.github.io/sumlator-cli/
 
@@ -18,12 +10,12 @@ Supports `--table` (default), `--json`, and formula-safe `--csv` (neutralizes sp
 
 ```bash
 # Run directly via GitHub npx (zero dependencies)
-npx -y sumlator-cli google.com
-npx -y sumlator-cli backlinks stripe.com --tld org
-npx -y sumlator-cli cve CVE-2024-3094
-npx -y sumlator-cli ownership stripe.com
-npx -y sumlator-cli migrations --from wordpress --to shopify
-npx -y sumlator-cli bulk domains.txt --csv
+npx -y github:tqpqpqp/sumlator-cli google.com
+npx -y github:tqpqpqp/sumlator-cli backlinks stripe.com --tld org
+npx -y github:tqpqpqp/sumlator-cli cve CVE-2024-3094
+npx -y github:tqpqpqp/sumlator-cli ownership stripe.com
+npx -y github:tqpqpqp/sumlator-cli migrations --from wordpress --to shopify
+npx -y github:tqpqpqp/sumlator-cli bulk domains.txt --csv
 ```
 
 Requirements: **Node.js 18+** (uses built-in `fetch`, zero runtime dependencies).
