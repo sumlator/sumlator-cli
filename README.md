@@ -1,6 +1,5 @@
 # Sumlator CLI (`sumlator`)
 
-[![npm version](https://img.shields.io/npm/v/sumlator-cli?style=flat&color=09090b)](https://www.npmjs.com/package/sumlator-cli)
 [![GHCR Container](https://img.shields.io/badge/GHCR-ghcr.io%2Ftqpqpqp%2Fsumlator--cli_v1.2.2-09090b?style=flat)](https://github.com/tqpqpqp/sumlator-cli/pkgs/container/sumlator-cli)
 
 > Live docs & setup portal: https://tqpqpqp.github.io/sumlator-cli/
@@ -10,15 +9,7 @@ Zero-dependency Node.js CLI (Node 18+) for querying [Sumlator](https://sumlator.
 ## Installation
 
 ```bash
-# Run directly via npm npx (zero dependencies)
-npx -y sumlator-cli google.com
-npx -y sumlator-cli search 'html:"js.stripe.com"'
-npx -y sumlator-cli evidence cloudflare.com
-
-# Or install globally
-npm install -g sumlator-cli
-
-# Or run directly from GitHub
+# Run directly via GitHub npx (zero dependencies)
 npx -y github:tqpqpqp/sumlator-cli google.com
 npx -y github:tqpqpqp/sumlator-cli search 'html:"js.stripe.com"'
 npx -y github:tqpqpqp/sumlator-cli evidence cloudflare.com
