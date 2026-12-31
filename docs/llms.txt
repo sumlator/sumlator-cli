@@ -1,0 +1,29 @@
+# Sumlator CLI (v2.0.0)
+
+> Zero-dependency Node.js 18+ CLI for raw web stack search, reverse script/header lookup, 126.1M backlinks, aggregate web CVE telemetry, brand ownership clusters, CMS/framework migrations, 1,000-domain bulk checks, and CI/CD security audits.
+
+## Install Channels (All 4 Major Ecosystems)
+- npm: `npx -y sumlator-cli google.com` (https://www.npmjs.com/package/sumlator-cli)
+- Homebrew (macOS / Linux): `brew install tqpqpqp/tap/sumlator` (https://github.com/tqpqpqp/homebrew-tap)
+- Scoop (Windows): `scoop bucket add sumlator https://github.com/tqpqpqp/scoop-bucket && scoop install sumlator` (https://github.com/tqpqpqp/scoop-bucket)
+- Docker / GHCR: `docker run --rm ghcr.io/tqpqpqp/sumlator-cli:2.0.0 google.com`
+- GitHub Repository: https://github.com/tqpqpqp/sumlator-cli
+
+## Canonical Platform & Discovery
+- Primary Machine Guide: https://sumlator.com/llms.txt
+- OpenAPI 3.1 Spec: https://sumlator.com/api/v1/openapi.json
+- ARD 1.0 AI Catalog: https://sumlator.com/.well-known/ai-catalog.json
+- MCP Server Card: https://sumlator.com/.well-known/mcp/server-card.json
+- Official MCP Registry (`v2.0.0` Triple Distribution): https://registry.modelcontextprotocol.io/v0.1/servers/io.github.tqpqpqp%2Fsumlator-mcp/versions/latest
+- Live Raw Web Search Explorer: https://sumlator.com/explorer
+- Open Datasets Portal (20 CC BY 4.0 Parquet Sets): https://sumlator.com/datasets
+- Hugging Face Hub (8 Public CC BY 4.0 Repos): https://huggingface.co/sumlator
+- Kaggle Mirror (8 Public CC BY 4.0 Repos): https://www.kaggle.com/datasets/sumlator/sumlator-open-web-datasets-2026-12
+
+## All 6 Sumlator GitHub Pages Portals
+- https://tqpqpqp.github.io/sumlator-mcp/
+- https://tqpqpqp.github.io/sumlator-cli/
+- https://tqpqpqp.github.io/sumlator-security-audit/
+- https://tqpqpqp.github.io/sumlator-sheets/
+- https://tqpqpqp.github.io/sumlator-duckdb-cookbook/
+- https://tqpqpqp.github.io/sumlator-open-datasets/
