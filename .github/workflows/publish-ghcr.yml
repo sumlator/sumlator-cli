@@ -29,15 +29,15 @@ jobs:
       - name: Build and smoke-test Docker image
         run: |
           set -euo pipefail
-          IMAGE="ghcr.io/tqpqpqp/sumlator-cli"
+          IMAGE="ghcr.io/sumlator/sumlator-cli"
           VER="${{ steps.meta.outputs.version }}"
-          docker build --label "org.opencontainers.image.source=https://github.com/tqpqpqp/sumlator-cli" --label "org.opencontainers.image.url=https://sumlator.com/developers" --label "org.opencontainers.image.description=Zero-dependency CLI for Sumlator raw web stack search, reverse stack lookup, ZSTD evidence & CI/CD security audits" --label "org.opencontainers.image.licenses=MIT" --label "org.opencontainers.image.version=${VER}" -t "${IMAGE}:${VER}" -t "${IMAGE}:latest" .
+          docker build --label "org.opencontainers.image.source=https://github.com/sumlator/sumlator-cli" --label "org.opencontainers.image.url=https://sumlator.com/developers" --label "org.opencontainers.image.description=Zero-dependency CLI for Sumlator raw web stack search, reverse stack lookup, ZSTD evidence & CI/CD security audits" --label "org.opencontainers.image.licenses=MIT" --label "org.opencontainers.image.version=${VER}" -t "${IMAGE}:${VER}" -t "${IMAGE}:latest" .
           docker run --rm "${IMAGE}:latest" --help
 
       - name: Push tags to GHCR
         run: |
           set -euo pipefail
-          IMAGE="ghcr.io/tqpqpqp/sumlator-cli"
+          IMAGE="ghcr.io/sumlator/sumlator-cli"
           VER="${{ steps.meta.outputs.version }}"
           for tag in "${VER}" "latest"; do
             docker push "${IMAGE}:${tag}" || (sleep 5 && docker push "${IMAGE}:${tag}")

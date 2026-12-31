@@ -9,8 +9,8 @@ authors:
 version: "2.0.0"
 date-released: "2026-12-31"
 license: MIT
-repository-code: "https://github.com/tqpqpqp/sumlator-cli"
-url: "https://tqpqpqp.github.io/sumlator-cli/"
+repository-code: "https://github.com/sumlator/sumlator-cli"
+url: "https://sumlator.github.io/sumlator-cli/"
 keywords:
   - cli
   - web-intelligence

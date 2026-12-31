@@ -4,10 +4,10 @@
 
 ## Install Channels (All 4 Major Ecosystems)
 - npm: `npx -y sumlator-cli google.com` (https://www.npmjs.com/package/sumlator-cli)
-- Homebrew (macOS / Linux): `brew install tqpqpqp/tap/sumlator` (https://github.com/tqpqpqp/homebrew-tap)
-- Scoop (Windows): `scoop bucket add sumlator https://github.com/tqpqpqp/scoop-bucket && scoop install sumlator` (https://github.com/tqpqpqp/scoop-bucket)
-- Docker / GHCR: `docker run --rm ghcr.io/tqpqpqp/sumlator-cli:2.0.0 google.com`
-- GitHub Repository: https://github.com/tqpqpqp/sumlator-cli
+- Homebrew (macOS / Linux): `brew install sumlator/tap/sumlator` (https://github.com/sumlator/homebrew-tap)
+- Scoop (Windows): `scoop bucket add sumlator https://github.com/sumlator/scoop-bucket && scoop install sumlator` (https://github.com/sumlator/scoop-bucket)
+- Docker / GHCR: `docker run --rm ghcr.io/sumlator/sumlator-cli:2.0.0 google.com`
+- GitHub Repository: https://github.com/sumlator/sumlator-cli
 
 ## Canonical Platform & Discovery
 - Primary Machine Guide: https://sumlator.com/llms.txt
@@ -21,9 +21,9 @@
 - Kaggle Mirror (8 Public CC BY 4.0 Repos): https://www.kaggle.com/datasets/sumlator/sumlator-open-web-datasets-2026-12
 
 ## All 6 Sumlator GitHub Pages Portals
-- https://tqpqpqp.github.io/sumlator-mcp/
-- https://tqpqpqp.github.io/sumlator-cli/
-- https://tqpqpqp.github.io/sumlator-security-audit/
-- https://tqpqpqp.github.io/sumlator-sheets/
-- https://tqpqpqp.github.io/sumlator-duckdb-cookbook/
-- https://tqpqpqp.github.io/sumlator-open-datasets/
+- https://sumlator.github.io/sumlator-mcp/
+- https://sumlator.github.io/sumlator-cli/
+- https://sumlator.github.io/sumlator-security-audit/
+- https://sumlator.github.io/sumlator-sheets/
+- https://sumlator.github.io/sumlator-duckdb-cookbook/
+- https://sumlator.github.io/sumlator-open-datasets/
