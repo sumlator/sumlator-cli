@@ -43,7 +43,7 @@ sumlator evidence cloudflare.com
 sumlator evidence stripe.com --json
 ```
 
-### 3. Domain Profile Lookup
+### 4. Domain Profile Lookup
 
 Fetches Global Rank, Chrome CrUX traffic bucket, Open PageRank, DNS/Email/Hosting providers, Security Grade, and Domain Age from `GET /api/v1/domain/{domain}`.
 
@@ -53,7 +53,7 @@ sumlator github.com --json
 sumlator example.com --api https://sumlator.com
 ```
 
-### 4. Live Security Audit (CI/CD Gate)
+### 5. Live Security Audit (CI/CD Gate)
 
 Calls `GET /api/v1/live/inspect?domain={domain}` to inspect HTTP security headers (`A+` to `F`), SSL/TLS certificate status, SPF, and DMARC. Exits with code **`0`** on pass and **`1`** on fail.
 
@@ -70,7 +70,7 @@ sumlator audit example.com --min-grade B --require-dmarc --json
 
 Grade scale: `A+ > A > B > C > D > F`.
 
-### 5. Bulk Domain Lookup
+### 6. Bulk Domain Lookup
 
 Reads domains from a text file (one per line, whitespace, or comma-separated; `#` comments ignored) or stdin (`-`), automatically batches up to 500 domains per `POST /api/v1/bulk` request, and renders a ranked ASCII table.
 
@@ -96,15 +96,16 @@ cat domains.txt | sumlator bulk -
 
 ## Links
 
-- **Live Web Search Engine (2.5M+ ZSTD + 126.1M Archive):** https://sumlator.com/explorer
+- **Live Web Search Engine (6.5M+ Crawled Sites + 126.1M Backlink Graph):** https://sumlator.com/explorer
 - **Reverse Script, Header & Stack Lookup:** https://sumlator.com/tools/reverse-stack
 - **Expired / Dropped Domain Hunter:** https://sumlator.com/tools/expired-domains
 - **80 Stack-vs-Stack Comparisons:** https://sumlator.com/tech-compare
 - **125 Curated Website Cohorts:** https://sumlator.com/lists
 - **15 SQL-Verified Studies (SHA-256):** https://sumlator.com/reports
 - **Open Datasets (Parquet / CSV):** https://sumlator.com/datasets
+- **Open Datasets GitHub Repo (CC BY 4.0):** https://github.com/tqpqpqp/sumlator-open-datasets
 - **README Profile Card Studio:** https://sumlator.com/badge
-- **Official Zero-Auth MCP Server (9 tools):** https://github.com/tqpqpqp/sumlator-mcp
+- **Official Zero-Auth MCP Server (20 tools):** https://github.com/tqpqpqp/sumlator-mcp
 
 ## License
 
