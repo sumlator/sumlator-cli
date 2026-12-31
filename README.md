@@ -1,6 +1,6 @@
 # Sumlator CLI (`sumlator` v2.0)
 
-> Live docs & setup portal: https://tqpqpqp.github.io/sumlator-cli/
+> Live docs & setup portal: https://sumlator.github.io/sumlator-cli/
 
 Zero-dependency Node.js CLI (Node 18+) for querying [Sumlator](https://sumlator.com) — 19.5M+ domain rankings, 7.2M+ deep-crawled websites, 126.1M Common Crawl backlinks, 1,487 tracked web CVEs, reverse brand ownership, technology migrations, bulk lookups (up to 1,000/batch), and CI/CD security audits.
 
@@ -10,12 +10,12 @@ Supports `--table` (default), `--json`, and formula-safe `--csv` (neutralizes sp
 
 ```bash
 # Run directly via GitHub npx (zero dependencies)
-npx -y github:tqpqpqp/sumlator-cli google.com
-npx -y github:tqpqpqp/sumlator-cli backlinks stripe.com --tld org
-npx -y github:tqpqpqp/sumlator-cli cve CVE-2024-3094
-npx -y github:tqpqpqp/sumlator-cli ownership stripe.com
-npx -y github:tqpqpqp/sumlator-cli migrations --from wordpress --to shopify
-npx -y github:tqpqpqp/sumlator-cli bulk domains.txt --csv
+npx -y github:sumlator/sumlator-cli google.com
+npx -y github:sumlator/sumlator-cli backlinks stripe.com --tld org
+npx -y github:sumlator/sumlator-cli cve CVE-2024-3094
+npx -y github:sumlator/sumlator-cli ownership stripe.com
+npx -y github:sumlator/sumlator-cli migrations --from wordpress --to shopify
+npx -y github:sumlator/sumlator-cli bulk domains.txt --csv
 ```
 
 Requirements: **Node.js 18+** (uses built-in `fetch`, zero runtime dependencies).
@@ -140,9 +140,9 @@ sumlator audit example.com --min-grade B --require-dmarc --require-spf
 - **Web CVE Exposure Catalog (1,487 CVEs):** https://sumlator.com/cve
 - **Reverse Brand Ownership:** https://sumlator.com/tools/reverse-ownership
 - **Technology Migrations:** https://sumlator.com/migrations
-- **Official Zero-Auth MCP Server (20 tools):** https://github.com/tqpqpqp/sumlator-mcp
-- **GitHub Action Security Audit (SARIF 2.1.0 + CVE Gate):** https://github.com/tqpqpqp/sumlator-security-audit
-- **Google Sheets Formulas (`=SUMLATOR_BULK`):** https://github.com/tqpqpqp/sumlator-sheets
+- **Official Zero-Auth MCP Server (20 tools):** https://github.com/sumlator/sumlator-mcp
+- **GitHub Action Security Audit (SARIF 2.1.0 + CVE Gate):** https://github.com/sumlator/sumlator-security-audit
+- **Google Sheets Formulas (`=SUMLATOR_BULK`):** https://github.com/sumlator/sumlator-sheets
 
 ## License
 

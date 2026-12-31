@@ -33,7 +33,7 @@
   "homepage": "https://sumlator.com",
   "repository": {
     "type": "git",
-    "url": "https://github.com/tqpqpqp/sumlator-cli.git"
+    "url": "https://github.com/sumlator/sumlator-cli.git"
   },
   "scripts": {
     "check": "node --check ./bin/sumlator.mjs",
