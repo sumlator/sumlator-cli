@@ -1,5 +1,7 @@
 # Sumlator CLI (`sumlator`)
 
+[![GHCR Container](https://img.shields.io/badge/GHCR-ghcr.io%2Ftqpqpqp%2Fsumlator--cli_v1.2.2-09090b?style=flat)](https://github.com/tqpqpqp/sumlator-cli/pkgs/container/sumlator-cli)
+
 > Live docs & setup portal: https://tqpqpqp.github.io/sumlator-cli/
 
 Zero-dependency Node.js CLI (Node 18+) for querying [Sumlator](https://sumlator.com) domain rankings, running bulk lookups, and enforcing HTTP security header / SSL / SPF / DMARC policies in CI/CD pipelines.
@@ -11,6 +13,11 @@ Zero-dependency Node.js CLI (Node 18+) for querying [Sumlator](https://sumlator.
 npx -y github:tqpqpqp/sumlator-cli google.com
 npx -y github:tqpqpqp/sumlator-cli search 'html:"js.stripe.com"'
 npx -y github:tqpqpqp/sumlator-cli evidence cloudflare.com
+
+# Or run via official GitHub Container Registry (GHCR) Docker image
+docker run --rm ghcr.io/tqpqpqp/sumlator-cli:latest google.com
+docker run --rm ghcr.io/tqpqpqp/sumlator-cli:latest search 'html:"js.stripe.com"'
+docker run --rm ghcr.io/tqpqpqp/sumlator-cli:latest audit example.com --min-grade B --require-dmarc
 ```
 
 Requirements: **Node.js 18+** (uses built-in `fetch`, zero runtime dependencies).
@@ -106,7 +113,8 @@ cat domains.txt | sumlator bulk -
 - **15 SQL-Verified Studies (SHA-256):** https://sumlator.com/reports
 - **Open Datasets (Parquet / CSV):** https://sumlator.com/datasets
 - **README Profile Card Studio:** https://sumlator.com/badge
-- **Official Zero-Auth MCP Server (9 tools):** https://github.com/tqpqpqp/sumlator-mcp
+- **Official Zero-Auth MCP Server (20 tools, Official MCP Registry):** https://github.com/tqpqpqp/sumlator-mcp
+- **GHCR Container Package:** https://github.com/tqpqpqp/sumlator-cli/pkgs/container/sumlator-cli
 
 ## License
 
