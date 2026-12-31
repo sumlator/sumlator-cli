@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+type: software
+message: "If you use Sumlator CLI in research, security audits, or automation, please cite it as below."
+title: "Sumlator CLI"
+abstract: "Zero-dependency Node.js CLI for passive raw HTML/header web stack search across 6.6M+ crawled sites, 19.39M+ domain rankings, 126.1M backlink graph, reverse IP lookup, and aggregate web CVE telemetry."
+authors:
+  - name: "Sumlator"
+    website: "https://sumlator.com"
+version: "1.2.1"
+date-released: "2026-12-31"
+license: MIT
+repository-code: "https://github.com/tqpqpqp/sumlator-cli"
+url: "https://tqpqpqp.github.io/sumlator-cli/"
+keywords:
+  - cli
+  - web-intelligence
+  - osint
+  - tech-stack
+  - security-audit
+  - domain-intelligence
