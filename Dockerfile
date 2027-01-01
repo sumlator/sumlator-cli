@@ -1,8 +1,8 @@
 FROM node:20-alpine
 
 LABEL org.opencontainers.image.source="https://github.com/sumlator/sumlator-cli"
-LABEL org.opencontainers.image.url="https://sumlator.com/developers"
-LABEL org.opencontainers.image.description="Zero-dependency CLI for Sumlator raw web stack search, reverse stack lookup, ZSTD evidence & CI/CD security audits"
+LABEL org.opencontainers.image.url="https://sumlator.github.io/sumlator-cli/"
+LABEL org.opencontainers.image.description="Zero-dependency Node.js CLI for Sumlator web stack search, domain rankings, backlinks, CVEs & CI/CD security audits"
 LABEL org.opencontainers.image.licenses="MIT"
 
 WORKDIR /app

@@ -1,14 +1,17 @@
 {
-  "name": "sumlator",
-  "version": "2.0.0",
+  "name": "sumlator-cli",
+  "version": "2.0.1",
   "description": "Zero-dependency Node.js CLI for Sumlator raw web stack search (7.2M+ crawled, 126.1M archive & backlinks), 19.5M+ domain rankings, reverse stack/ownership, web CVE telemetry, tech migrations, ZSTD evidence, bulk lookup (up to 1,000/batch) & CI/CD security audits.",
   "type": "module",
   "license": "MIT",
   "bin": {
-    "sumlator": "./bin/sumlator.mjs"
+    "sumlator": "./bin/sumlator.mjs",
+    "sumlator-cli": "./bin/sumlator.mjs"
   },
   "files": [
     "bin/sumlator.mjs",
+    "Dockerfile",
+    "LICENSE",
     "README.md"
   ],
   "engines": {

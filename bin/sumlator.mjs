@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import process from 'node:process';
 
-const VERSION = '2.0.0';
+const VERSION = '2.0.1';
 const DEFAULT_API_URL = 'https://sumlator.com';
 const DEFAULT_TIMEOUT_MS = 20_000;
 const MAX_BULK_BATCH = 1000;
