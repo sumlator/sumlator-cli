@@ -1,9 +1,8 @@
-# Sumlator CLI (`sumlator` v2.0)
+# Sumlator CLI (`sumlator` v2.1)
 
 > Live docs & setup portal: https://sumlator.github.io/sumlator-cli/
 
 > **100% Free & Open:** Zero API keys, zero paywalls, zero commercial tiers — MIT-licensed zero-dependency CLI backed by the free public [sumlator.com](https://sumlator.com) web intelligence index.
-
 
 ```bash
 # Run in 5 seconds (zero install, zero API key)
@@ -12,20 +11,22 @@ npx -y sumlator-cli github.com
 
 ![Sumlator CLI live terminal output](docs/screenshot-cli.png)
 
-Zero-dependency Node.js CLI (Node 18+) for querying [Sumlator](https://sumlator.com) — 19.5M+ domain rankings, 7.2M+ deep-crawled websites, 126.1M Common Crawl backlinks, 1,487 tracked web CVEs, reverse brand ownership, technology migrations, bulk lookups (up to 1,000/batch), and CI/CD security audits.
+Zero-dependency Node.js CLI (Node 18+) with **16 commands** and **8 live open datasets** for querying [Sumlator](https://sumlator.com) — 19.5M+ domain rankings, 7.2M+ deep-crawled websites, 126.1M Common Crawl backlinks, link intersection, subdomain discovery, live DNSBL safety checks, 612K expired domains, 1,487 tracked web CVEs, reverse brand ownership, technology migrations, bulk lookups (up to 1,000/batch), and CI/CD security audits.
 
-Supports `--table` (default), `--json`, and formula-safe `--csv` (neutralizes spreadsheet formula injection `=`, `+`, `-`, `@`).
+Supports `--table` (default), `--json`, and formula-safe `--csv` (neutralizes spreadsheet formula injection `=`, `+`, `-`, `@`, `\t`, `\r`).
 
 ## Installation
 
 ```bash
-# Run directly via GitHub npx (zero dependencies)
-npx -y github:sumlator/sumlator-cli google.com
-npx -y github:sumlator/sumlator-cli backlinks stripe.com --tld org
-npx -y github:sumlator/sumlator-cli cve CVE-2024-3094
-npx -y github:sumlator/sumlator-cli ownership stripe.com
-npx -y github:sumlator/sumlator-cli migrations --from wordpress --to shopify
-npx -y github:sumlator/sumlator-cli bulk domains.txt --csv
+# Run directly via npx (zero dependencies)
+npx -y sumlator-cli google.com
+npx -y sumlator-cli backlinks stripe.com --tld org
+npx -y sumlator-cli cve CVE-2024-3094
+npx -y sumlator-cli ownership stripe.com
+npx -y sumlator-cli migrations --from wordpress --to shopify
+npx -y sumlator-cli compare stripe.com adyen.com paypal.com
+npx -y sumlator-cli datasets --list
+npx -y sumlator-cli bulk domains.txt --csv
 ```
 
 Requirements: **Node.js 18+** (uses built-in `fetch`, zero runtime dependencies).
@@ -121,6 +122,66 @@ Calls `GET /api/v1/live/inspect?domain={domain}` to inspect HTTP security header
 sumlator audit example.com --min-grade B --require-dmarc --require-spf
 ```
 
+### 11. Side-by-Side Domain Comparison (`compare`)
+
+Compare **2 to 5 domains** in a single `POST /api/v1/bulk` request (Global Rank, CrUX, Open PageRank, Security Grade, Referring Subnets, Hosting/CDN, SPF/DMARC, and Top Tech Stack):
+
+```bash
+sumlator compare stripe.com adyen.com paypal.com
+sumlator compare github.com gitlab.com --csv
+sumlator compare vercel.com netlify.com cloudflare.com --json
+```
+
+### 12. Competitor Link Intersect (`intersect`)
+
+Find referring domains linking to **2 to 4 competitors** (`POST /api/v1/tools/link-intersect`), optionally excluding your own `--target` domain:
+
+```bash
+sumlator intersect stripe.com adyen.com --target squareup.com --limit 20
+sumlator intersect github.com gitlab.com bitbucket.org --csv
+```
+
+### 13. Subdomain Discovery (`subdomains`)
+
+Discover subdomains via the live Active DNS + CT + DB pipeline (`GET /api/v1/live/subdomains`), or pass `--no-ct` to query the indexed **7.8M ranked subdomains** store directly (`GET /api/v1/explore?scope=subdomains`):
+
+```bash
+sumlator subdomains github.com --limit 20
+sumlator subdomains stripe.com --no-ct --csv
+sumlator subdomains cloudflare.com --json
+```
+
+### 14. Live DNSBL Safety & Reputation (`safety`)
+
+Run live DNS blocklist checks (`GET /api/v1/live/safety`) merged fail-open with catalog reputation (`GET /api/v1/domain/{domain}` — Global Rank, Security Grade, SPF/DMARC, Domain Age):
+
+```bash
+sumlator safety example.com
+sumlator safety stripe.com --json
+sumlator safety github.com --csv
+```
+
+### 15. Expired & Expiring Domains (`expired`)
+
+Search **612K dropped archive candidates** (`--mode dropped`, default) or upcoming RDAP expirations (`--mode expiring`) via `GET /api/v1/tools/expired-domains`:
+
+```bash
+sumlator expired --tld io --q cloud --limit 20
+sumlator expired --mode expiring --tld com --csv
+sumlator expired --tld dev --json
+```
+
+### 16. Live Open Datasets (`datasets`)
+
+List all **8 live `<1ms` open datasets** (`--list`, offline) or fetch records from a specific dataset (`GET /api/v1/datasets/{name}?format=json`):
+
+```bash
+sumlator datasets --list
+sumlator datasets --list --json
+sumlator datasets top-1000-global --limit 10
+sumlator datasets tech-market-share --limit 25 --csv
+```
+
 ## Options & Environment Variables
 
 | Option | Env Variable | Default | Description |
@@ -130,15 +191,19 @@ sumlator audit example.com --min-grade B --require-dmarc --require-spf
 | `--limit <n>` | — | `20` | Max results (`1`–`50`) |
 | `--offset <n>` | — | `0` | Pagination offset (`backlinks`) |
 | `--direction <val>` | — | — | `backlinks`: `inbound`/`outbound`; `migrations`: `gainers`/`losers`/`flows` |
-| `--tld <tld>` | — | — | TLD filter for `backlinks` |
-| `--q <str>` | — | — | Substring filter (`backlinks`, `cve`) |
+| `--tld <tld>` | — | — | TLD filter (`backlinks`, `expired`) |
+| `--q <str>` | — | — | Substring filter (`backlinks`, `cve`, `expired`) |
 | `--tech <slug>` | — | — | Technology slug (`cve`, `migrations`) |
 | `--from <slug>` / `--to <slug>` | — | — | Filter migration flows by source/target tech |
 | `--category <cat>` | — | — | Category filter (`migrations`) |
 | `--window <win>` | — | `all` | Time window (`30d`, `90d`, `all`) for `migrations` |
 | `--kev` | — | `false` | Filter `cve` list to CISA KEV only |
 | `--severity <sev>` | — | — | Filter `cve` list (`critical`, `high`, `medium`, `low`) |
+| `--target <domain>` | — | — | Target domain to exclude (`intersect`) |
 | `--no-live` | — | `false` | Disable live fetch fallback in `reverse` |
+| `--no-ct` | — | `false` | Query indexed 7.8M subdomains only (`subdomains`) |
+| `--mode <mode>` | — | `dropped` | Expired domains mode (`dropped` or `expiring`) |
+| `--list` | — | `false` | List all 8 live open datasets (`datasets`) |
 | `--min-grade <grade>` | — | `B` | Minimum security grade for `audit` (`A+`..`F`) |
 | `--require-dmarc` / `--require-spf` | — | `false` | Fail `audit` if DMARC or SPF is missing |
 | `--json` / `--csv` / `--table` | — | `--table` | Output format (`--csv` is formula-injection safe) |
@@ -150,7 +215,7 @@ sumlator audit example.com --min-grade B --require-dmarc --require-spf
 - **Web CVE Exposure Catalog (1,487 CVEs):** https://sumlator.com/cve
 - **Reverse Brand Ownership:** https://sumlator.com/tools/reverse-ownership
 - **Technology Migrations:** https://sumlator.com/migrations
-- **Official Zero-Auth MCP Server (20 tools):** https://github.com/sumlator/sumlator-mcp
+- **Official Zero-Auth MCP Server (28 tools + Resources + Prompts):** https://github.com/sumlator/sumlator-mcp
 - **GitHub Action Security Audit (SARIF 2.1.0 + CVE Gate):** https://github.com/sumlator/sumlator-security-audit
 - **Google Sheets Formulas (`=SUMLATOR_BULK`):** https://github.com/sumlator/sumlator-sheets
 

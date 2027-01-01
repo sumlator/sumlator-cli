@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import process from 'node:process';
 
-const VERSION = '2.0.1';
+const VERSION = '2.1.0';
 const DEFAULT_API_URL = 'https://sumlator.com';
 const DEFAULT_TIMEOUT_MS = 20_000;
 const MAX_BULK_BATCH = 1000;
@@ -35,7 +35,7 @@ const HOSTNAME_RE =
 
 function printHelp() {
   const text = `
-Sumlator CLI v${VERSION} — Domain Intelligence, Backlinks, CVE & Security Audit (0 dependencies)
+Sumlator CLI v${VERSION} — Domain Intelligence, Backlinks, CVE, Subdomains & Datasets (0 dependencies)
 
 USAGE
   sumlator <domain> [options]
@@ -48,6 +48,12 @@ USAGE
   sumlator evidence <domain> [options]
   sumlator audit <domain> [options]
   sumlator bulk <file|-|domains...> [options]
+  sumlator compare <d1> <d2> [d3..d5] [options]
+  sumlator intersect <c1> <c2> [c3..c4] [--target <domain>] [options]
+  sumlator subdomains <domain> [--no-ct] [options]
+  sumlator safety <domain> [options]
+  sumlator expired [--tld <tld>] [--q <kw>] [--mode dropped|expiring] [options]
+  sumlator datasets [name] [--list] [options]
 
 COMMANDS
   <domain>              Fetch ranking profile (Global Rank, CrUX, Open PageRank,
@@ -71,6 +77,18 @@ COMMANDS
                         SPF, DMARC) and exit 0 on pass or 1 on fail for CI/CD.
   bulk <source...>      Bulk lookup up to ${MAX_BULK_BATCH} domains per batch from a file,
                         stdin ("-"), or inline domain arguments.
+  compare <d1..d5>      Side-by-side comparison of 2..5 domains in one bulk call
+                        (Rank, CrUX, OPR, Grade, Subnets, Hosting/CDN, SPF/DMARC, Tech).
+  intersect <c1..c4>    Find referring domains linking to 2..4 competitors
+                        (--target <domain> to exclude your own domain, --limit).
+  subdomains <domain>   Live subdomain discovery (Active DNS + CT + DB) or fast
+                        indexed-only lookup across 7.8M ranked subdomains (--no-ct).
+  safety <domain>       Live DNSBL / blocklist safety check merged with catalog
+                        reputation (Global Rank, Security Grade, SPF/DMARC, Age).
+  expired               Search 612K dropped archive candidates or expiring RDAP
+                        domains (--tld, --q, --mode dropped|expiring, --limit).
+  datasets [name]       List all 8 live <1ms open datasets (--list) or fetch
+                        records from a named dataset (--limit, --table/--json/--csv).
 
 OPTIONS
   --api <url>           API base URL (default: $SUMLATOR_API_URL or ${DEFAULT_API_URL})
@@ -79,8 +97,8 @@ OPTIONS
   --limit <n>           Max results (1..50, default: 20)
   --offset <n>          Pagination offset for backlinks (default: 0)
   --direction <val>     backlinks: inbound|outbound; migrations: gainers|losers|flows
-  --tld <tld>           Filter backlinks by TLD (e.g. org, gov)
-  --q <str>             Substring filter (backlinks, cve)
+  --tld <tld>           Filter backlinks or expired domains by TLD (e.g. org, gov)
+  --q <str>             Substring filter (backlinks, cve, expired)
   --tech <slug>         Technology slug filter (cve, migrations)
   --from <slug>         Source technology filter for migrations flows
   --to <slug>           Target technology filter for migrations flows
@@ -88,7 +106,11 @@ OPTIONS
   --window <win>        Time window for migrations: 30d, 90d, all (default: all)
   --kev                 Filter CVE list to CISA KEV only
   --severity <sev>      Filter CVE list by severity: critical, high, medium, low
+  --target <domain>     Target domain to exclude in intersect
   --no-live             Disable live fetch fallback in reverse domain lookup
+  --no-ct               Use indexed 7.8M subdomains only (skip live CT logs)
+  --mode <mode>         Expired domains mode: dropped (default) or expiring
+  --list                List all 8 available open datasets
   --min-grade <grade>   Minimum security grade for audit: A+, A, B, C, D, F
                         (default: B)
   --require-dmarc       Fail audit if DMARC record is missing
@@ -109,11 +131,16 @@ EXAMPLES
   sumlator search 'html:"js.stripe.com" tech:cloudflare'
   sumlator backlinks stripe.com --direction inbound --tld org --csv
   sumlator cve CVE-2024-3094
-  sumlator cve example.com --json
   sumlator ownership stripe.com --limit 20
   sumlator migrations --from wordpress --to shopify
   sumlator bulk domains.txt --csv
-  sumlator bulk stripe.com github.com --json
+  sumlator compare stripe.com adyen.com paypal.com
+  sumlator intersect stripe.com adyen.com --target squareup.com --limit 20
+  sumlator subdomains github.com --no-ct --limit 20
+  sumlator safety example.com
+  sumlator expired --tld io --q cloud --mode dropped
+  sumlator datasets --list
+  sumlator datasets top-1000-global --limit 10 --csv
   sumlator audit example.com --min-grade B --require-dmarc
 `.trim();
   console.log(text);
@@ -323,13 +350,27 @@ async function apiRequest(apiUrl, path, { method = 'GET', body, apiKey, timeoutM
         (json && typeof json.error === 'string' && json.error) ||
         res.statusText ||
         `HTTP ${res.status}`;
-      const retryHint =
-        res.status === 429 && json && typeof json.retry_after_seconds === 'number'
-          ? ` (retry after ${json.retry_after_seconds}s)`
+      let retrySec = null;
+      if (json && typeof json.retry_after_seconds === 'number' && Number.isFinite(json.retry_after_seconds)) {
+        retrySec = Math.max(0, Math.ceil(json.retry_after_seconds));
+      } else {
+        const headerRetry = res.headers.get('retry-after');
+        if (headerRetry) {
+          const parsedRetry = Number.parseInt(headerRetry, 10);
+          if (Number.isFinite(parsedRetry) && parsedRetry >= 0) {
+            retrySec = parsedRetry;
+          }
+        }
+      }
+      const retryHint = res.status === 429 && retrySec !== null ? ` (retry after ${retrySec}s)` : '';
+      const rateLimitGuidance =
+        res.status === 429
+          ? '. Get a free API key at https://sumlator.com/developers#api-keys (set SUMLATOR_API_KEY) or download open datasets at https://sumlator.com/datasets'
           : '';
-      const err = new Error(`API ${res.status}: ${apiMsg}${retryHint}`);
+      const err = new Error(`API ${res.status}: ${apiMsg}${retryHint}${rateLimitGuidance}`);
       err.status = res.status;
       err.payload = json;
+      err.retryAfterSeconds = retrySec;
       throw err;
     }
 
@@ -393,6 +434,10 @@ function parseArgs(argv) {
     kev: false,
     severity: '',
     noLive: false,
+    target: '',
+    noCt: false,
+    list: false,
+    mode: '',
     timeoutMs: DEFAULT_TIMEOUT_MS,
   };
 
@@ -412,6 +457,10 @@ function parseArgs(argv) {
       opts.kev = true;
     } else if (arg === '--no-live') {
       opts.noLive = true;
+    } else if (arg === '--no-ct') {
+      opts.noCt = true;
+    } else if (arg === '--list') {
+      opts.list = true;
     } else if (arg === '--require-dmarc') {
       opts.requireDmarc = true;
     } else if (arg === '--require-spf') {
@@ -478,6 +527,18 @@ function parseArgs(argv) {
         throw new Error('Invalid --severity value (expected critical, high, medium, or low)');
       }
       opts.severity = sev;
+    } else if (arg === '--target' || arg.startsWith('--target=')) {
+      const val = arg.includes('=') ? arg.slice(arg.indexOf('=') + 1) : argv[++i];
+      if (!val) throw new Error('Missing value for --target');
+      opts.target = val.trim();
+    } else if (arg === '--mode' || arg.startsWith('--mode=')) {
+      const val = arg.includes('=') ? arg.slice(arg.indexOf('=') + 1) : argv[++i];
+      if (!val) throw new Error('Missing value for --mode');
+      const modeVal = val.trim().toLowerCase();
+      if (!['dropped', 'expiring'].includes(modeVal)) {
+        throw new Error('Invalid --mode value (expected dropped or expiring)');
+      }
+      opts.mode = modeVal;
     } else if (arg === '--min-grade' || arg.startsWith('--min-grade=')) {
       const val = arg.includes('=') ? arg.slice(arg.indexOf('=') + 1) : argv[++i];
       if (!val) throw new Error('Missing value for --min-grade');
@@ -1462,6 +1523,619 @@ async function runReverse(queryTokens, opts) {
   return 0;
 }
 
+const LIVE_DATASETS = [
+  {
+    name: 'top-1000-global',
+    description: 'Top 1,000 global websites with composite rank, CrUX, OPR, security grade & stack',
+    paged: false,
+  },
+  {
+    name: 'countries-238-summary',
+    description: '238 countries & territories summary (domain counts, top tech & security rates)',
+    paged: false,
+  },
+  {
+    name: 'tech-market-share',
+    description: 'Web technology market share across crawled domains',
+    paged: true,
+  },
+  {
+    name: 'ai-crawler-index',
+    description: 'AI crawler robots.txt allow/disallow index across top domains',
+    paged: false,
+  },
+  {
+    name: 'ai-economy-index',
+    description: 'AI adoption & llms.txt economy index across crawled domains',
+    paged: false,
+  },
+  {
+    name: 'dns-tech-share',
+    description: 'DNS provider market share by rank tier',
+    paged: true,
+  },
+  {
+    name: 'spf-senders-share',
+    description: 'Email / SPF sender adoption share by rank tier',
+    paged: true,
+  },
+  {
+    name: 'txt-saas-share',
+    description: 'DNS TXT SaaS verification market share by rank tier',
+    paged: true,
+  },
+];
+
+function formatDatasetCell(val, forCsv = false) {
+  if (val === null || val === undefined) return forCsv ? '' : '—';
+  if (Array.isArray(val)) return val.map((v) => String(v)).join('; ');
+  if (typeof val === 'object') return JSON.stringify(val);
+  return String(val);
+}
+
+async function runCompare(rawDomains, opts) {
+  const seen = new Set();
+  const domains = [];
+  const invalid = [];
+
+  for (const token of rawDomains || []) {
+    const norm = normalizeDomain(token);
+    if (!norm) {
+      invalid.push(token);
+      continue;
+    }
+    if (!seen.has(norm)) {
+      seen.add(norm);
+      domains.push(norm);
+    }
+  }
+
+  if (invalid.length > 0) {
+    throw new Error(`Invalid domain(s) for compare: ${invalid.join(', ')}`);
+  }
+  if (domains.length < 2 || domains.length > 5) {
+    throw new Error(
+      `compare requires 2..5 unique valid domains (got ${domains.length}). Usage: sumlator compare <d1> <d2> [d3..d5]`,
+    );
+  }
+
+  const apiUrl = normalizeApiUrl(opts.api);
+  const data = await apiRequest(apiUrl, '/api/v1/bulk', {
+    method: 'POST',
+    body: { domains },
+    apiKey: opts.apiKey,
+    timeoutMs: opts.timeoutMs,
+  });
+
+  if (opts.json) {
+    console.log(JSON.stringify(data, null, 2));
+    return 0;
+  }
+
+  const byDomain = new Map();
+  for (const item of Array.isArray(data.results) ? data.results : []) {
+    if (item && typeof item.domain === 'string') {
+      byDomain.set(item.domain.toLowerCase(), item);
+    }
+  }
+
+  const headers = ['Domain', 'Rank', 'CrUX', 'OPR', 'Grade', 'Subnets', 'Hosting/CDN', 'SPF/DMARC', 'Top Tech'];
+  const rows = domains.map((d) => {
+    const it = byDomain.get(d);
+    if (!it) {
+      return [d, 'Not indexed', '—', '—', '—', '—', '—', '—', '—'];
+    }
+    const infraParts = [it.hosting_provider, it.cdn_provider].filter(Boolean);
+    const infra = infraParts.length > 0 ? Array.from(new Set(infraParts)).join(' / ') : '—';
+    const spfLabel = it.has_spf === true ? 'SPF' : it.has_spf === false ? 'No SPF' : '?';
+    const dmarcLabel = it.has_dmarc === true ? 'DMARC' : it.has_dmarc === false ? 'No DMARC' : '?';
+    const techList = Array.isArray(it.tech_stack) && it.tech_stack.length > 0
+      ? it.tech_stack.slice(0, 4).join(', ')
+      : '—';
+    return [
+      it.domain,
+      formatRank(it.global_rank),
+      formatCruxRank(it.crux_rank),
+      formatPageRank(it.pagerank, it.opr_rank),
+      it.security_grade || '—',
+      it.ref_subnets !== null && it.ref_subnets !== undefined ? formatNumber(it.ref_subnets) : '—',
+      opts.csv ? infra : truncateCell(infra, 24),
+      `${spfLabel}/${dmarcLabel}`,
+      opts.csv ? techList : truncateCell(techList, 30),
+    ];
+  });
+
+  if (opts.csv) {
+    console.log(renderCsv(headers, rows));
+    return 0;
+  }
+
+  console.log(renderGridTable(headers, rows, new Set([1, 2, 3, 5])));
+  const missing = Array.isArray(data.missing) ? data.missing : [];
+  const missingNote = missing.length > 0 ? ` · Not indexed: ${missing.join(', ')}` : '';
+  console.log(`Compared ${domains.length} domains (${byDomain.size} indexed)${missingNote}`);
+  return 0;
+}
+
+async function runIntersect(rawCompetitors, opts) {
+  const seen = new Set();
+  const competitors = [];
+  const invalid = [];
+
+  for (const token of rawCompetitors || []) {
+    const norm = normalizeDomain(token);
+    if (!norm) {
+      invalid.push(token);
+      continue;
+    }
+    if (!seen.has(norm)) {
+      seen.add(norm);
+      competitors.push(norm);
+    }
+  }
+
+  if (invalid.length > 0) {
+    throw new Error(`Invalid competitor domain(s): ${invalid.join(', ')}`);
+  }
+  if (competitors.length < 2 || competitors.length > 4) {
+    throw new Error(
+      `intersect requires 2..4 unique competitor domains (got ${competitors.length}). Usage: sumlator intersect <comp1> <comp2> [comp3..comp4] [--target <domain>] [--limit N]`,
+    );
+  }
+
+  let excludeTarget = '';
+  if (opts.target) {
+    const normTarget = normalizeDomain(opts.target);
+    if (!normTarget) {
+      throw new Error(`Invalid --target domain: "${opts.target}"`);
+    }
+    excludeTarget = normTarget;
+  }
+
+  const limit = opts.limit ?? 20;
+  const body = {
+    competitors,
+    ...(excludeTarget ? { exclude: excludeTarget } : {}),
+    limit,
+  };
+
+  const apiUrl = normalizeApiUrl(opts.api);
+  const data = await apiRequest(apiUrl, '/api/v1/tools/link-intersect', {
+    method: 'POST',
+    body,
+    apiKey: opts.apiKey,
+    timeoutMs: opts.timeoutMs,
+  });
+
+  if (opts.json) {
+    console.log(JSON.stringify(data, null, 2));
+    return 0;
+  }
+
+  const items = Array.isArray(data.items) ? data.items : [];
+  const headers = ['Domain', 'Global Rank', 'Matches', 'Matched Competitors', 'Country', 'TLD'];
+  const rows = items.map((it) => {
+    const matched = Array.isArray(it.matchedCompetitors) ? it.matchedCompetitors.join(', ') : '—';
+    return [
+      it.domain || '—',
+      formatRank(it.global_rank),
+      `${it.matchCount ?? (Array.isArray(it.matchedCompetitors) ? it.matchedCompetitors.length : 0)}/${competitors.length}`,
+      opts.csv ? matched : truncateCell(matched, 34),
+      it.primary_country || '—',
+      it.tld || '—',
+    ];
+  });
+
+  if (opts.csv) {
+    console.log(renderCsv(headers, rows));
+    return 0;
+  }
+
+  if (rows.length === 0) {
+    console.log(`No shared referring domains found across: ${competitors.join(', ')}`);
+    return 0;
+  }
+
+  console.log(renderGridTable(headers, rows, new Set([1, 2])));
+  const totalEst = data.totalEstimated !== null && data.totalEstimated !== undefined
+    ? `${formatNumber(data.totalEstimated)}${data.meta?.partial ? '+' : ''}`
+    : String(items.length);
+  const partialTag = data.meta?.partial ? ' (partial)' : '';
+  const targetNote = excludeTarget ? ` · excluding ${excludeTarget}` : '';
+  console.log(`Link Intersect (${competitors.join(' ∩ ')}): ${items.length} shown of ${totalEst}${partialTag}${targetNote}`);
+  return 0;
+}
+
+async function runSubdomains(rawDomain, opts) {
+  if (!rawDomain) {
+    throw new Error('Missing domain. Usage: sumlator subdomains <domain> [--limit N] [--no-ct]');
+  }
+  const domain = normalizeDomain(rawDomain);
+  if (!domain) {
+    throw new Error(`Invalid domain: "${rawDomain}"`);
+  }
+
+  const limit = opts.limit ?? 20;
+  const apiUrl = normalizeApiUrl(opts.api);
+
+  if (opts.noCt) {
+    const path = `/api/v1/explore?q=${encodeURIComponent(`domain:${domain}`)}&scope=subdomains&limit=${limit}`;
+    const data = await apiRequest(apiUrl, path, {
+      apiKey: opts.apiKey,
+      timeoutMs: opts.timeoutMs,
+    });
+
+    if (opts.json) {
+      console.log(JSON.stringify(data, null, 2));
+      return 0;
+    }
+
+    const items = Array.isArray(data.items) ? data.items.slice(0, limit) : [];
+    const headers = ['Hostname', 'Best Rank', 'Tranco / Umbrella', 'Sources / CC'];
+    const rows = items.map((it) => {
+      const host = it.hostname || it.subdomain || it.domain || '—';
+      const bestRank = it.best_sub_rank !== null && it.best_sub_rank !== undefined
+        ? formatRank(it.best_sub_rank)
+        : (it.global_rank !== null && it.global_rank !== undefined ? formatRank(it.global_rank) : '—');
+      const rankParts = [];
+      if (it.tranco_sub_rank !== null && it.tranco_sub_rank !== undefined) {
+        rankParts.push(`Tranco ${formatRank(it.tranco_sub_rank)}`);
+      }
+      if (it.umbrella_sub_rank !== null && it.umbrella_sub_rank !== undefined) {
+        rankParts.push(`Umbrella ${formatRank(it.umbrella_sub_rank)}`);
+      }
+      const rankSources = rankParts.join(' · ') || '—';
+      const metaParts = [];
+      if (it.sources !== null && it.sources !== undefined) {
+        metaParts.push(`${it.sources} src`);
+      }
+      if (it.primary_country) {
+        metaParts.push(it.primary_country);
+      }
+      const sourceCc = metaParts.join(' · ') || '—';
+      return [
+        host,
+        bestRank,
+        opts.csv ? rankSources : truncateCell(rankSources, 30),
+        opts.csv ? sourceCc : truncateCell(sourceCc, 18),
+      ];
+    });
+
+    if (opts.csv) {
+      console.log(renderCsv(headers, rows));
+      return 0;
+    }
+    if (rows.length === 0) {
+      console.log(`No indexed subdomains found for ${domain}`);
+      return 0;
+    }
+
+    console.log(renderGridTable(headers, rows, new Set([1])));
+    const isPartial = Boolean(data.total_is_lower_bound || data.timed_out || data.degraded);
+    const totalLabel = data.total !== null && data.total !== undefined
+      ? `${formatNumber(data.total)}${isPartial ? '+ (partial)' : ''}`
+      : String(items.length);
+    console.log(`Indexed subdomains for ${domain}: ${items.length} shown of ${totalLabel} (scope=subdomains, --no-ct)`);
+    return 0;
+  }
+
+  const data = await apiRequest(apiUrl, `/api/v1/live/subdomains?domain=${encodeURIComponent(domain)}`, {
+    apiKey: opts.apiKey,
+    timeoutMs: opts.timeoutMs,
+  });
+
+  if (opts.json) {
+    console.log(JSON.stringify(data, null, 2));
+    return 0;
+  }
+
+  const recordMap = new Map();
+  if (Array.isArray(data.subdomain_records)) {
+    for (const rec of data.subdomain_records) {
+      if (rec && typeof rec.subdomain === 'string') {
+        recordMap.set(rec.subdomain.toLowerCase(), rec);
+      }
+    }
+  }
+
+  const rawSubdomains = Array.isArray(data.subdomains) && data.subdomains.length > 0
+    ? data.subdomains
+    : Array.from(recordMap.keys());
+  const visible = rawSubdomains.slice(0, limit);
+
+  const headers = ['Hostname', 'Rank/IP', 'Hosting/ASN', 'Server/Tech'];
+  const rows = visible.map((host) => {
+    const rec = recordMap.get(String(host).toLowerCase());
+    if (!rec) {
+      return [String(host), '—', '—', '—'];
+    }
+    const ipStr = Array.isArray(rec.ips) && rec.ips.length > 0
+      ? rec.ips.slice(0, 2).join(', ')
+      : (Array.isArray(rec.ipv4) && rec.ipv4.length > 0 ? rec.ipv4[0] : '—');
+    const asnPart = rec.asn ? `AS${rec.asn}` : '';
+    const hostingPart = rec.provider || rec.asn_org || rec.asn_name || '';
+    const hosting = [hostingPart, asnPart].filter(Boolean).join(' · ') || '—';
+    const serverTechParts = [];
+    if (rec.http_server) serverTechParts.push(rec.http_server);
+    if (Array.isArray(rec.tech_stack) && rec.tech_stack.length > 0) {
+      serverTechParts.push(rec.tech_stack.slice(0, 3).join(', '));
+    }
+    const serverTech = serverTechParts.join(' · ') || '—';
+    return [
+      rec.subdomain || String(host),
+      opts.csv ? ipStr : truncateCell(ipStr, 24),
+      opts.csv ? hosting : truncateCell(hosting, 28),
+      opts.csv ? serverTech : truncateCell(serverTech, 32),
+    ];
+  });
+
+  if (opts.csv) {
+    console.log(renderCsv(headers, rows));
+    return 0;
+  }
+  if (rows.length === 0) {
+    console.log(`No subdomains discovered for ${domain}`);
+    return 0;
+  }
+
+  console.log(renderGridTable(headers, rows));
+  const totalFound = data.total_found ?? rawSubdomains.length;
+  const partialFlag = data.truncated || data.discovery?.wordlist_timed_out || data.discovery?.ct_failed ? '+ (partial)' : '';
+  console.log(
+    `Subdomains for ${domain}: ${visible.length} shown of ${formatNumber(totalFound)}${partialFlag} · source: ${data.source || 'live'}`,
+  );
+  return 0;
+}
+
+async function runSafety(rawDomain, opts) {
+  if (!rawDomain) {
+    throw new Error('Missing domain. Usage: sumlator safety <domain>');
+  }
+  const domain = normalizeDomain(rawDomain);
+  if (!domain) {
+    throw new Error(`Invalid domain: "${rawDomain}"`);
+  }
+
+  const apiUrl = normalizeApiUrl(opts.api);
+  const safetyPromise = apiRequest(apiUrl, `/api/v1/live/safety?domain=${encodeURIComponent(domain)}`, {
+    apiKey: opts.apiKey,
+    timeoutMs: opts.timeoutMs,
+  });
+  const catalogPromise = apiRequest(apiUrl, `/api/v1/domain/${encodeURIComponent(domain)}`, {
+    apiKey: opts.apiKey,
+    timeoutMs: opts.timeoutMs,
+  }).catch(() => null);
+
+  const [safetyData, catalogData] = await Promise.all([safetyPromise, catalogPromise]);
+
+  const catalogSummary = catalogData && typeof catalogData === 'object'
+    ? {
+        global_rank: catalogData.global_rank ?? null,
+        security_grade: catalogData.tech?.security_grade ?? catalogData.security_grade ?? null,
+        has_spf: catalogData.tech?.has_spf ?? catalogData.has_spf ?? null,
+        has_dmarc: catalogData.tech?.has_dmarc ?? catalogData.has_dmarc ?? null,
+        registered_at: catalogData.tech?.registered_at ?? catalogData.registered_at ?? null,
+      }
+    : null;
+
+  if (opts.json) {
+    console.log(JSON.stringify({ ...safetyData, catalog: catalogSummary }, null, 2));
+    return 0;
+  }
+
+  const headers = ['Check', 'Status', 'Detail'];
+  const providers = Array.isArray(safetyData.providers) ? safetyData.providers : [];
+  const rows = providers.map((p) => {
+    const status = typeof p.status === 'string' ? p.status.toUpperCase() : 'UNKNOWN';
+    const detail = p.reason
+      || (Array.isArray(p.answers) && p.answers.length > 0 ? p.answers.join(', ') : (p.category || '—'));
+    return [
+      p.name || p.id || 'Provider',
+      status,
+      opts.csv ? detail : truncateCell(detail, 48),
+    ];
+  });
+
+  if (catalogSummary) {
+    rows.push(['Catalog · Global Rank', formatRank(catalogSummary.global_rank), 'Sumlator catalog']);
+    rows.push(['Catalog · Security Grade', catalogSummary.security_grade || '—', 'HTTP security headers']);
+    rows.push([
+      'Catalog · Email Auth',
+      `SPF: ${formatBool(catalogSummary.has_spf)} / DMARC: ${formatBool(catalogSummary.has_dmarc)}`,
+      'DNS authentication',
+    ]);
+    rows.push([
+      'Catalog · Domain Age',
+      formatDomainAge(catalogSummary.registered_at),
+      catalogSummary.registered_at ? `Registered ${catalogSummary.registered_at}` : 'RDAP',
+    ]);
+  }
+
+  if (opts.csv) {
+    console.log(renderCsv(headers, rows));
+    return 0;
+  }
+
+  console.log(renderGridTable(headers, rows));
+  const summary = safetyData.summary || {};
+  const cleanCount = summary.clean ?? 0;
+  const blockedCount = summary.blocked ?? 0;
+  const unavailCount = summary.unavailable ?? 0;
+  const baseline = safetyData.baseline_resolved === true
+    ? 'Resolved'
+    : safetyData.baseline_resolved === false
+      ? 'Unresolved'
+      : 'Unknown';
+  console.log(
+    `Safety for ${domain}: ${cleanCount} clean · ${blockedCount} blocked · ${unavailCount} unavailable · Baseline DNS: ${baseline}${safetyData.elapsed_ms ? ` (${safetyData.elapsed_ms}ms)` : ''}`,
+  );
+  return 0;
+}
+
+function buildExpiredApiPath(opts = {}) {
+  const params = new URLSearchParams();
+  if (opts.tld) params.set('tld', opts.tld);
+  if (opts.q) params.set('q', opts.q);
+  if (opts.mode === 'expiring') params.set('mode', 'expiring');
+  params.set('limit', String(opts.limit ?? 20));
+  return `/api/v1/tools/expired-domains?${params.toString()}`;
+}
+
+async function runExpired(opts) {
+  const apiUrl = normalizeApiUrl(opts.api);
+  const path = buildExpiredApiPath(opts);
+  const data = await apiRequest(apiUrl, path, {
+    apiKey: opts.apiKey,
+    timeoutMs: opts.timeoutMs,
+  });
+
+  if (opts.json) {
+    console.log(JSON.stringify(data, null, 2));
+    return 0;
+  }
+
+  const isExpiring = opts.mode === 'expiring' || data.mode === 'expiring';
+  const items = Array.isArray(data.items) ? data.items : [];
+  const headers = isExpiring
+    ? ['Domain', 'TLD', 'Global Rank', 'Expires', 'Status']
+    : ['Domain', 'TLD', 'HC Rank', 'PageRank', 'Status'];
+
+  const rows = items.map((it) => {
+    if (isExpiring) {
+      const expDate = typeof it.expires_at === 'string' ? it.expires_at.slice(0, 10) : '—';
+      const expCell = it.expires_in_days !== null && it.expires_in_days !== undefined
+        ? `${expDate} (${it.expires_in_days}d)`
+        : expDate;
+      return [
+        it.domain || '—',
+        it.tld || '—',
+        formatRank(it.global_rank),
+        expCell,
+        opts.csv ? (it.registrar || 'Expiring') : truncateCell(it.registrar || 'Expiring', 26),
+      ];
+    }
+    const prVal = it.pr_val !== null && it.pr_val !== undefined
+      ? Number(it.pr_val).toFixed(2)
+      : formatRank(it.pr_rank);
+    return [
+      it.domain || '—',
+      it.tld || '—',
+      formatRank(it.hc_rank),
+      prVal,
+      it.dns_label || it.dns_status || 'Unchecked',
+    ];
+  });
+
+  if (opts.csv) {
+    console.log(renderCsv(headers, rows));
+    return 0;
+  }
+  if (rows.length === 0) {
+    console.log(`No ${isExpiring ? 'expiring' : 'expired'} domains matched your filters.`);
+    return 0;
+  }
+
+  console.log(renderGridTable(headers, rows, new Set([2, 3])));
+  const totalRaw = isExpiring ? data.total_matching : data.total_archive_matches;
+  const totalLabel = totalRaw !== null && totalRaw !== undefined
+    ? `${formatNumber(totalRaw)}${data.total_is_partial ? '+' : ''}`
+    : String(items.length);
+  const warnNote = data.warning ? ` · Warning: ${data.warning}` : '';
+  console.log(
+    `${isExpiring ? 'Expiring RDAP' : 'Expired archive'} domains: ${items.length} shown of ${totalLabel}${warnNote}`,
+  );
+  return 0;
+}
+
+function buildDatasetApiPath(name, opts = {}) {
+  const params = new URLSearchParams();
+  params.set('format', 'json');
+  params.set('limit', String(opts.limit ?? 20));
+  return `/api/v1/datasets/${encodeURIComponent(name)}?${params.toString()}`;
+}
+
+async function runDatasets(rawName, opts) {
+  const apiUrl = normalizeApiUrl(opts.api);
+
+  if (opts.list || !rawName) {
+    const entries = LIVE_DATASETS.map((ds) => ({
+      name: ds.name,
+      description: ds.description,
+      paged: ds.paged,
+      endpoint: `${apiUrl}/api/v1/datasets/${ds.name}`,
+    }));
+
+    if (opts.json) {
+      console.log(JSON.stringify(entries, null, 2));
+      return 0;
+    }
+
+    const headers = ['Dataset', 'Description', 'Endpoint'];
+    const rows = entries.map((e) => [
+      e.name,
+      opts.csv ? e.description : truncateCell(e.description, 46),
+      e.endpoint,
+    ]);
+
+    if (opts.csv) {
+      console.log(renderCsv(headers, rows));
+      return 0;
+    }
+
+    console.log(renderGridTable(headers, rows));
+    console.log(`Available live <1ms datasets: ${entries.length} · Usage: sumlator datasets <name> [--limit N] [--json|--csv]`);
+    return 0;
+  }
+
+  const name = String(rawName).trim().toLowerCase();
+  const validNames = LIVE_DATASETS.map((d) => d.name);
+  if (!validNames.includes(name)) {
+    throw new Error(`Unknown dataset "${rawName}". Valid datasets: ${validNames.join(', ')}`);
+  }
+
+  const limit = opts.limit ?? 20;
+  const path = buildDatasetApiPath(name, opts);
+  const data = await apiRequest(apiUrl, path, {
+    apiKey: opts.apiKey,
+    timeoutMs: opts.timeoutMs,
+  });
+
+  const allRecords = Array.isArray(data.records) ? data.records : [];
+  const records = allRecords.slice(0, limit);
+
+  if (opts.json) {
+    console.log(JSON.stringify({ ...data, records }, null, 2));
+    return 0;
+  }
+
+  if (records.length === 0) {
+    if (opts.csv) {
+      console.log('');
+    } else {
+      console.log(`Dataset "${name}" returned 0 records.`);
+    }
+    return 0;
+  }
+
+  const columns = Object.keys(records[0]);
+  const rows = records.map((rec) =>
+    columns.map((col) => {
+      const cell = formatDatasetCell(rec[col], opts.csv);
+      return opts.csv ? cell : truncateCell(cell, 28);
+    }),
+  );
+
+  if (opts.csv) {
+    console.log(renderCsv(columns, rows));
+    return 0;
+  }
+
+  console.log(renderGridTable(columns, rows));
+  const totalCount = data.total_count ?? allRecords.length;
+  console.log(`Dataset "${name}": ${records.length} shown of ${formatNumber(totalCount)} · License: ${data.license || 'CC BY 4.0'}`);
+  return 0;
+}
+
 const CLI_TABLE_FOOTER = 'Open-source & free · ★ https://github.com/sumlator/sumlator-mcp';
 
 function formatTableFooter(isTty = Boolean(process.stdout && process.stdout.isTTY)) {
@@ -1578,6 +2252,18 @@ async function main() {
     exitCode = await runMigrations(opts);
   } else if (first === 'bulk') {
     exitCode = await runBulk(positional.slice(1), opts);
+  } else if (first === 'compare') {
+    exitCode = await runCompare(positional.slice(1), opts);
+  } else if (first === 'intersect') {
+    exitCode = await runIntersect(positional.slice(1), opts);
+  } else if (first === 'subdomains') {
+    exitCode = await runSubdomains(second, opts);
+  } else if (first === 'safety') {
+    exitCode = await runSafety(second, opts);
+  } else if (first === 'expired') {
+    exitCode = await runExpired(opts);
+  } else if (first === 'datasets') {
+    exitCode = await runDatasets(second, opts);
   } else {
     exitCode = await runDomainLookup(first, opts);
   }
@@ -1596,8 +2282,12 @@ if (process.env.SUMLATOR_CLI_NO_AUTO_RUN !== '1') {
 
 export {
   CLI_TABLE_FOOTER,
+  LIVE_DATASETS,
+  VERSION,
   buildBacklinksApiPath,
   buildCveListApiPath,
+  buildDatasetApiPath,
+  buildExpiredApiPath,
   buildMigrationsApiPath,
   buildReverseApiPath,
   csvCell,
@@ -1609,8 +2299,14 @@ export {
   renderCsv,
   runBacklinks,
   runBulk,
+  runCompare,
   runCve,
+  runDatasets,
+  runExpired,
+  runIntersect,
   runMigrations,
   runOwnership,
   runReverse,
+  runSafety,
+  runSubdomains,
 };
