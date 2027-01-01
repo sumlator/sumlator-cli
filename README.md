@@ -4,6 +4,12 @@
 
 > **100% Free & Open:** Zero API keys, zero paywalls, zero commercial tiers — MIT-licensed zero-dependency CLI backed by the free public [sumlator.com](https://sumlator.com) web intelligence index.
 
+
+```bash
+# Run in 5 seconds (zero install, zero API key)
+npx -y sumlator-cli github.com
+```
+
 ![Sumlator CLI live terminal output](docs/screenshot-cli.png)
 
 Zero-dependency Node.js CLI (Node 18+) for querying [Sumlator](https://sumlator.com) — 19.5M+ domain rankings, 7.2M+ deep-crawled websites, 126.1M Common Crawl backlinks, 1,487 tracked web CVEs, reverse brand ownership, technology migrations, bulk lookups (up to 1,000/batch), and CI/CD security audits.
