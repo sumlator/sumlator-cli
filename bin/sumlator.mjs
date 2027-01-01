@@ -1462,6 +1462,17 @@ async function runReverse(queryTokens, opts) {
   return 0;
 }
 
+const CLI_TABLE_FOOTER = 'Open-source & free · ★ https://github.com/sumlator/sumlator-mcp';
+
+function formatTableFooter(isTty = Boolean(process.stdout && process.stdout.isTTY)) {
+  return isTty ? `\x1b[2m${CLI_TABLE_FOOTER}\x1b[0m` : CLI_TABLE_FOOTER;
+}
+
+function printTableFooter(opts) {
+  if (!opts || opts.json || opts.csv) return;
+  console.log(formatTableFooter());
+}
+
 async function main() {
   const { positional, opts } = parseArgs(process.argv.slice(2));
 
@@ -1479,15 +1490,20 @@ async function main() {
 
   const [first, second] = positional;
 
+  if (first === 'help') {
+    printHelp();
+    process.exitCode = 0;
+    return;
+  }
+
+  let exitCode = 0;
+
   if (first === 'audit') {
     if (!second) {
       throw new Error('Missing domain. Usage: sumlator audit <domain> [--min-grade B] [--require-dmarc]');
     }
-    process.exitCode = await runAudit(second, opts);
-    return;
-  }
-
-  if (first === 'search' || first === 'explore') {
+    exitCode = await runAudit(second, opts);
+  } else if (first === 'search' || first === 'explore') {
     const queryStr = positional.slice(1).join(' ').trim();
     if (!queryStr) {
       throw new Error('Missing search query. Example: sumlator search \'html:"js.stripe.com"\'');
@@ -1500,31 +1516,26 @@ async function main() {
     );
     if (opts.json) {
       console.log(JSON.stringify(data, null, 2));
-      process.exitCode = 0;
-      return;
+    } else {
+      const items = Array.isArray(data.items) ? data.items : [];
+      if (items.length === 0) {
+        console.log(`No domains matched query: ${queryStr}`);
+      } else {
+        const rows = items.map((it) => [
+          formatRank(it.global_rank),
+          it.domain,
+          it.primary_country || '—',
+          it.server_header || '—',
+          truncateCell(Array.isArray(it.tech_stack) ? it.tech_stack.slice(0, 4).join(', ') : '—', 38),
+        ]);
+        console.log(renderGridTable(['Rank', 'Domain', 'CC', 'Server', 'Tech Stack'], rows, new Set([0])));
+        console.log(
+          `Matched: ${formatNumber(data.total ?? items.length)} domains · ${data.query_ms ?? '?'}ms (${data.backend ?? 'search'}) · ${apiUrl}/explorer?q=${encodeURIComponent(queryStr)}`,
+        );
+      }
     }
-    const items = Array.isArray(data.items) ? data.items : [];
-    if (items.length === 0) {
-      console.log(`No domains matched query: ${queryStr}`);
-      process.exitCode = 0;
-      return;
-    }
-    const rows = items.map((it) => [
-      formatRank(it.global_rank),
-      it.domain,
-      it.primary_country || '—',
-      it.server_header || '—',
-      truncateCell(Array.isArray(it.tech_stack) ? it.tech_stack.slice(0, 4).join(', ') : '—', 38),
-    ]);
-    console.log(renderGridTable(['Rank', 'Domain', 'CC', 'Server', 'Tech Stack'], rows, new Set([0])));
-    console.log(
-      `Matched: ${formatNumber(data.total ?? items.length)} domains · ${data.query_ms ?? '?'}ms (${data.backend ?? 'search'}) · ${apiUrl}/explorer?q=${encodeURIComponent(queryStr)}`,
-    );
-    process.exitCode = 0;
-    return;
-  }
-
-  if (first === 'evidence') {
+    exitCode = 0;
+  } else if (first === 'evidence') {
     if (!second) {
       throw new Error('Missing domain. Usage: sumlator evidence <domain>');
     }
@@ -1537,65 +1548,42 @@ async function main() {
     });
     if (opts.json) {
       console.log(JSON.stringify(data, null, 2));
-      process.exitCode = 0;
-      return;
+    } else {
+      const wc = data?.provenance?.web_crawl || {};
+      const rows = [
+        ['Domain', data.domain],
+        ['Crawl Source', `${wc.source_label || 'N/A'} (HTTP ${wc.http_status ?? '—'})`],
+        ['ZSTD Shard', wc.corpus_shard || '—'],
+        ['Crawled At', wc.crawled_at || '—'],
+        ['Raw Corpus HTML', wc.has_raw_corpus ? 'Verified' : 'Metadata only'],
+        ['Tech Proofs', String((data.tech_proof || []).length)],
+        ['Script Assets', String((data.raw_snapshot?.script_assets || []).length)],
+        ['Internal Paths', String((data.raw_snapshot?.discovered_paths || []).length)],
+      ];
+      console.log(renderKeyValueTable(`SUMLATOR RAW EVIDENCE · ${domain}`, rows));
+      for (const tp of (data.tech_proof || []).slice(0, 10)) {
+        console.log(`  [PROOF] ${tp.name} <- ${tp.signal}`);
+      }
     }
-    const wc = data?.provenance?.web_crawl || {};
-    const rows = [
-      ['Domain', data.domain],
-      ['Crawl Source', `${wc.source_label || 'N/A'} (HTTP ${wc.http_status ?? '—'})`],
-      ['ZSTD Shard', wc.corpus_shard || '—'],
-      ['Crawled At', wc.crawled_at || '—'],
-      ['Raw Corpus HTML', wc.has_raw_corpus ? 'Verified' : 'Metadata only'],
-      ['Tech Proofs', String((data.tech_proof || []).length)],
-      ['Script Assets', String((data.raw_snapshot?.script_assets || []).length)],
-      ['Internal Paths', String((data.raw_snapshot?.discovered_paths || []).length)],
-    ];
-    console.log(renderKeyValueTable(`SUMLATOR RAW EVIDENCE · ${domain}`, rows));
-    for (const tp of (data.tech_proof || []).slice(0, 10)) {
-      console.log(`  [PROOF] ${tp.name} <- ${tp.signal}`);
-    }
-    process.exitCode = 0;
-    return;
+    exitCode = 0;
+  } else if (first === 'reverse') {
+    exitCode = await runReverse(positional.slice(1), opts);
+  } else if (first === 'backlinks') {
+    exitCode = await runBacklinks(second, opts);
+  } else if (first === 'cve') {
+    exitCode = await runCve(second, opts);
+  } else if (first === 'ownership') {
+    exitCode = await runOwnership(positional.slice(1), opts);
+  } else if (first === 'migrations') {
+    exitCode = await runMigrations(opts);
+  } else if (first === 'bulk') {
+    exitCode = await runBulk(positional.slice(1), opts);
+  } else {
+    exitCode = await runDomainLookup(first, opts);
   }
 
-  if (first === 'reverse') {
-    process.exitCode = await runReverse(positional.slice(1), opts);
-    return;
-  }
-
-  if (first === 'backlinks') {
-    process.exitCode = await runBacklinks(second, opts);
-    return;
-  }
-
-  if (first === 'cve') {
-    process.exitCode = await runCve(second, opts);
-    return;
-  }
-
-  if (first === 'ownership') {
-    process.exitCode = await runOwnership(positional.slice(1), opts);
-    return;
-  }
-
-  if (first === 'migrations') {
-    process.exitCode = await runMigrations(opts);
-    return;
-  }
-
-  if (first === 'bulk') {
-    process.exitCode = await runBulk(positional.slice(1), opts);
-    return;
-  }
-
-  if (first === 'help') {
-    printHelp();
-    process.exitCode = 0;
-    return;
-  }
-
-  process.exitCode = await runDomainLookup(first, opts);
+  printTableFooter(opts);
+  process.exitCode = exitCode;
 }
 
 if (process.env.SUMLATOR_CLI_NO_AUTO_RUN !== '1') {
@@ -1607,11 +1595,13 @@ if (process.env.SUMLATOR_CLI_NO_AUTO_RUN !== '1') {
 }
 
 export {
+  CLI_TABLE_FOOTER,
   buildBacklinksApiPath,
   buildCveListApiPath,
   buildMigrationsApiPath,
   buildReverseApiPath,
   csvCell,
+  formatTableFooter,
   main,
   normalizeApiUrl,
   normalizeDomain,
