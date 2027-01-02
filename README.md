@@ -1,19 +1,29 @@
-# Sumlator CLI (`sumlator` v2.1)
+# Sumlator CLI (`sumlator-cli` v2.1)
 
-> Live docs & setup portal: https://sumlator.github.io/sumlator-cli/
+[![npm](https://img.shields.io/npm/v/sumlator-cli?color=09090b)](https://www.npmjs.com/package/sumlator-cli) [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25889302.svg)](https://doi.org/10.5281/zenodo.25889302) · [Chrome Web Store](https://chromewebstore.google.com/detail/sumlator-%E2%80%94-web-stack-seo/ebmliplkmomomfbgbibhpoockalhnknl) · [Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/sumlator-%E2%80%94-web-stack-seo/pccalmcbdefodgbcmngbmkabijlokago) · [Live Portal](https://sumlator.github.io/sumlator-cli/)
 
-> **100% Free & Open:** Zero API keys, zero paywalls, zero commercial tiers — MIT-licensed zero-dependency CLI backed by the free public [sumlator.com](https://sumlator.com) web intelligence index.
+**Zero-dependency Node.js 18+ CLI (`16` commands · zero API key)** for **[Sumlator](https://sumlator.com)**: **(1) Multi-Source Website Rankings** (`19.5M+` domains · `9` independent sources · `238` countries), **(2) Raw Web Stack Search** (`8.9M+` crawled sites · `126.1M` archive & `1.53B` backlinks), **(3) Tech Stack & Infrastructure** (`9,200+` / `49K` signatures), and **(4) Live Security, OSINT & AI-Readiness** (`SSL` · `Headers A+..F` · `SPF/DMARC` · `Web CVEs` · `/llms.txt`).
 
 ```bash
 # Run in 5 seconds (zero install, zero API key)
-npx -y sumlator-cli github.com
+npx -y sumlator-cli cloudflare.com --json
+```
+
+```json
+// Live output from `npx -y sumlator-cli cloudflare.com --json`:
+{
+  "domain": "cloudflare.com",
+  "global_rank": 34,
+  "pagerank": 9.78,
+  "total_countries": 211,
+  "sources": { "tranco_rank": 2, "opr_rank": 11, "umbrella_rank": 84, "majestic_rank": 145, "cf_radar_rank": 200, "crux_rank": 5000 },
+  "tech": { "security_grade": "A+", "dns_provider": "Cloudflare", "email_provider": "Cloudflare Email Security", "has_spf": true, "has_dmarc": true }
+}
 ```
 
 ![Sumlator CLI live terminal output](docs/screenshot-cli.png)
 
-Zero-dependency Node.js CLI (Node 18+) with **16 commands** and **8 live open datasets** for querying [Sumlator](https://sumlator.com) — 19.5M+ domain rankings, 7.2M+ deep-crawled websites, 126.1M Common Crawl backlinks, link intersection, subdomain discovery, live DNSBL safety checks, 612K expired domains, 1,487 tracked web CVEs, reverse brand ownership, technology migrations, bulk lookups (up to 1,000/batch), and CI/CD security audits.
-
-Supports `--table` (default), `--json`, and formula-safe `--csv` (neutralizes spreadsheet formula injection `=`, `+`, `-`, `@`, `\t`, `\r`).
+Supports `--table` (default), `--json`, formula-safe `--csv` (CWE-1236 neutralized), bulk enrichment (up to `2,000` domains), live CI/CD security audits, and `36` CC BY 4.0 open datasets.
 
 ## Installation
 
