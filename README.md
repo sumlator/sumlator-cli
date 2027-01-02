@@ -1,7 +1,5 @@
 # Sumlator CLI (`sumlator` v2.1)
 
-
-> **Global Website Rankings & Live Web Stack Search.** — `19.5M+` ranked domains (`9` sources · `238` countries), `9.0M+` deep-crawled sites, `50,000+` tracked technologies & zero-auth live security/AI-readiness ([Zenodo Concept DOI `10.5281/zenodo.25889301`](https://doi.org/10.5281/zenodo.25889301)).
 > Live docs & setup portal: https://sumlator.github.io/sumlator-cli/
 
 > **100% Free & Open:** Zero API keys, zero paywalls, zero commercial tiers — MIT-licensed zero-dependency CLI backed by the free public [sumlator.com](https://sumlator.com) web intelligence index.
