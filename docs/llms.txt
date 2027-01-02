@@ -1,29 +1,19 @@
-# Sumlator CLI (v2.0.0)
+# Sumlator CLI (v2.1.0)
 
-> Zero-dependency Node.js 18+ CLI for raw web stack search, reverse script/header lookup, 126.1M backlinks, aggregate web CVE telemetry, brand ownership clusters, CMS/framework migrations, 1,000-domain bulk checks, and CI/CD security audits.
+> Global Website Rankings & Live Web Stack Search. Zero-dependency Node.js 18+ CLI with 16 zero-auth commands covering 19.3M+ multi-source website rankings (9 sources, 238 countries), 9.0M+ deep-crawled web stacks, 50,000+ tracked technologies, 126.1M+ Common Crawl backlinks, bulk CSV enrichment, migrations & CI/CD security audits.
 
-## Install Channels (All 4 Major Ecosystems)
-- npm: `npx -y sumlator-cli google.com` (https://www.npmjs.com/package/sumlator-cli)
-- Homebrew (macOS / Linux): `brew install sumlator/tap/sumlator` (https://github.com/sumlator/homebrew-tap)
+## Install (Zero Auth)
+- npm / npx: `npx -y sumlator-cli cloudflare.com` (https://www.npmjs.com/package/sumlator-cli)
+- Homebrew (macOS/Linux): `brew install sumlator/tap/sumlator` (https://github.com/sumlator/homebrew-tap)
 - Scoop (Windows): `scoop bucket add sumlator https://github.com/sumlator/scoop-bucket && scoop install sumlator` (https://github.com/sumlator/scoop-bucket)
-- Docker / GHCR: `docker run --rm ghcr.io/sumlator/sumlator-cli:2.0.0 google.com`
+- Live Browser CLI Sandbox & Docs: https://sumlator.github.io/sumlator-cli/
 - GitHub Repository: https://github.com/sumlator/sumlator-cli
 
-## Canonical Platform & Discovery
-- Primary Machine Guide: https://sumlator.com/llms.txt
-- OpenAPI 3.1 Spec: https://sumlator.com/api/v1/openapi.json
-- ARD 1.0 AI Catalog: https://sumlator.com/.well-known/ai-catalog.json
-- MCP Server Card: https://sumlator.com/.well-known/mcp/server-card.json
-- Official MCP Registry (`v2.1.0`): https://registry.modelcontextprotocol.io/v0.1/servers/io.github.sumlator%2Fsumlator-mcp/versions/latest
-- Live Raw Web Search Explorer: https://sumlator.com/explorer
-- Open Datasets Portal (20 CC BY 4.0 Parquet Sets): https://sumlator.com/datasets
-- Hugging Face Hub (8 Public CC BY 4.0 Repos): https://huggingface.co/sumlator
-- Kaggle Mirror (8 Public CC BY 4.0 Repos): https://www.kaggle.com/datasets/sumlator/sumlator-open-web-datasets-2026-12
-
-## All 6 Sumlator GitHub Pages Portals
-- https://sumlator.github.io/sumlator-mcp/
-- https://sumlator.github.io/sumlator-cli/
-- https://sumlator.github.io/sumlator-security-audit/
-- https://sumlator.github.io/sumlator-sheets/
-- https://sumlator.github.io/sumlator-duckdb-cookbook/
-- https://sumlator.github.io/sumlator-open-datasets/
+## Ecosystem, Spaces & Open Data
+- Root Ecosystem Portal: https://sumlator.github.io/
+- Official MCP Server (28 tools): https://sumlator.github.io/sumlator-mcp/ (`https://sumlator.com/mcp`)
+- 36 CC BY 4.0 Open Datasets Portal: https://sumlator.github.io/sumlator-open-datasets/
+- Python SDK (PyPI): `pip install sumlator` (https://pypi.org/project/sumlator/)
+- 5 Live Hugging Face Spaces: https://huggingface.co/spaces/sumlator/website-rankings-explorer · https://huggingface.co/spaces/sumlator/web-stack-analyzer · https://huggingface.co/spaces/sumlator/ai-readiness-and-security-audit · https://huggingface.co/spaces/sumlator/reverse-tech-stack-and-lead-finder · https://huggingface.co/spaces/sumlator/domain-compare-and-alternatives
+- CERN Zenodo Concept DOI: https://doi.org/10.5281/zenodo.25889301 (`v2027.01.1`: https://doi.org/10.5281/zenodo.25889963)
+- Browser Extensions: https://chromewebstore.google.com/detail/sumlator-%E2%80%94-web-stack-seo/ebmliplkmomomfbgbibhpoockalhnknl · https://microsoftedge.microsoft.com/addons/detail/sumlator-%E2%80%94-web-stack-seo/pccalmcbdefodgbcmngbmkabijlokago
